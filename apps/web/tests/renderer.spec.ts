@@ -1,0 +1,66 @@
+import { expect, test } from '@playwright/test'
+
+test('shared renderer behavior', async ({ page }, info) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', msg => {
+    if (msg.type() === 'error' || msg.text().includes('[Vue warn]')) errors.push(msg.text())
+  })
+  await page.goto('/playground')
+  await expect(page.getByTestId('mode')).toHaveText(info.project.name.split('-')[1])
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await click('증가 · 0')
+  await expect(page.getByText('증가 · 1')).toBeVisible()
+  const result = page.getByText('두 배 2')
+  await expect(result).toBeVisible()
+  await click('결과 전환')
+  await expect(result).toHaveCount(0)
+  await click('결과 전환')
+  await expect(result).toBeVisible()
+
+  await click('입력란 선택')
+  const input = page.getByLabel('이름')
+  await expect(input).toBeFocused()
+  await input.fill('Proofkit')
+  await click('저장')
+  await expect(page.locator('output')).toHaveText('Proofkit')
+  await click('전파 중단')
+  await expect(page.getByText('내부 1 / 외부 0')).toBeVisible()
+  await click('전파 허용')
+  await expect(page.getByText('내부 1 / 외부 1')).toBeVisible()
+
+  const rows = page.locator('li')
+  await expect(rows).toHaveCount(1000)
+  const second = await rows.nth(1).elementHandle()
+  await click('두 번째 수정')
+  await expect(rows.nth(1)).toHaveText('#2 · 수정')
+  await expect(rows.first()).toHaveText('#1 · 대기')
+  await click('추가')
+  await expect(rows).toHaveCount(1001)
+  await click('역순')
+  await expect(rows.first()).toHaveText('#1001 · 대기')
+  expect(await rows.nth(999).evaluate((node, original) => node === original, second)).toBe(true)
+
+  const listeners = () => page.evaluate(() => {
+    let calls = 0
+    const count = () => calls++
+    window.addEventListener('proofkit:active', count)
+    window.dispatchEvent(new Event('proofkit:probe'))
+    window.removeEventListener('proofkit:active', count)
+    return calls
+  })
+  expect(await listeners()).toBe(1)
+  await page.getByRole('link', { name: '링크 이동' }).click()
+  await expect(page).toHaveURL(/\/events\/42$/)
+  await expect(page.getByRole('heading')).toHaveText('이벤트 42')
+  expect(await listeners()).toBe(0)
+  await page.goBack()
+  await click('코드 이동')
+  await expect(page).toHaveURL(/\/events\/7$/)
+  await page.reload()
+  await expect(page.getByRole('heading')).toHaveText('이벤트 7')
+  await page.getByRole('link', { name: '돌아가기' }).click()
+  await expect(input).toBeVisible()
+  expect(await listeners()).toBe(1)
+  expect(errors).toEqual([])
+})

@@ -1,0 +1,110 @@
+/* Hallmark: Proofkit, app screen, flat project workspace, system type, slate and indigo. */
+/* Critique: keep one primary action and use real records instead of summary widgets. */
+@import "tailwindcss";
+
+:root {
+  --paper: #fefeff;
+  --canvas: #f7f8fb;
+  --ink: #182138;
+  --muted: #536079;
+  --line: #dce1eb;
+  --border: #78859b;
+  --accent: #4638cd;
+  --active: #3425af;
+  --tint: #eef0ff;
+  --danger: #b32631;
+  --overlay: #10193366;
+  --sans: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --mono: ui-monospace, Menlo, monospace;
+}
+html, body { overflow-x: clip; }
+body { background: var(--canvas); color: var(--ink); font: 15px/1.6 var(--sans); word-break: keep-all; overflow-wrap: anywhere; }
+.wrap { width: min(1040px, 90%); margin-inline: auto; }
+.mast { background: var(--paper); border-bottom: 1px solid var(--line); }
+nav, .brand, .local, .actions, .heading, .tools, .connection, .lab section, .lab form {
+  display: flex; align-items: center; gap: 12px;
+}
+nav { height: 68px; gap: 40px; }
+.brand { color: var(--ink); font-size: 21px; font-weight: 750; letter-spacing: -.6px; gap: 8px; }
+.brand svg, .empty svg, a { color: var(--accent); }
+.navlink { height: 100%; display: grid; align-items: center; font-weight: 650; border-bottom: 3px solid var(--accent); padding: 4px 4px 0; }
+.local { margin-left: auto; font-size: 14px; gap: 8px; }
+main { padding-block: 52px 96px; }
+.heading, .tools { justify-content: space-between; margin-bottom: 24px; }
+.heading, .connection, .lab section, .lab form { flex-wrap: wrap; }
+h1, h2 { text-wrap: balance; min-width: 0; overflow-wrap: anywhere; font-weight: 700; line-height: 1.35; letter-spacing: -.025em; }
+h1 { font-size: 30px; margin: 20px 0; }
+.heading h1 { margin: 0; }
+a + .heading { margin-top: 16px; }
+h2 { font-size: 20px; margin: 40px 0 16px; }
+p, time, .tools, .local, dt, .labels, .connection span, .record code { color: var(--muted); }
+code { font: 14px/1.6 var(--mono); }
+button, .button {
+  display: inline-flex; justify-content: center; align-items: center; gap: 8px;
+  min-height: 42px; padding: 8px 16px; border: 1px solid var(--line);
+  background: var(--paper); border-radius: 8px; font-size: 14px; font-weight: 650;
+  cursor: pointer; color: var(--ink); white-space: nowrap;
+}
+button:hover, .button:hover, a.record:hover { background: var(--tint); }
+.primary, .destructive { color: var(--paper); background: var(--accent); border-color: transparent; }
+.primary:hover { background: var(--active); }
+.plus { font-size: 20px; line-height: 1; font-weight: 400; }
+button:active, .button:active { border-color: var(--accent); box-shadow: inset 0 1px 3px var(--overlay); }
+button:disabled { background: var(--line); color: var(--muted); cursor: wait; }
+button.danger, small, [role="alert"] { color: var(--danger); }
+.destructive, .destructive:hover { background: var(--danger); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.sheet, dialog { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; }
+.empty { padding: 56px 20px; text-align: center; }
+.empty svg { margin: 20px auto 28px; }
+.empty h2, dialog h2 { margin: 0 0 12px; }
+.empty .button, .empty button { margin: 28px 0 24px; }
+.tools { margin-bottom: 16px; font-size: 14px; }
+.tools input { width: min(65%, 300px); }
+.record { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 120px; gap: 16px; padding: 24px 28px; }
+.record:last-child { border-radius: 0 0 14px 14px; }
+.record + .record { border-top: 1px solid var(--line); }
+.record > :last-child { text-align: right; }
+.record strong { color: var(--ink); }
+a.record:hover strong { color: var(--accent); text-decoration: underline; }
+.labels, time, .record p { font-size: 14px; }
+.labels { padding-block: 12px; }
+.narrow { max-width: 680px; margin: auto; }
+.editor { padding: 32px; display: grid; gap: 24px; }
+label, summary { display: block; font-size: 14px; font-weight: 600; }
+input, textarea {
+  display: block; background: var(--paper); border: 1px solid var(--border); border-radius: 7px;
+  min-height: 44px; padding: 8px 12px; width: 100%; font-size: 15px; font-weight: 400;
+}
+label input, label textarea { margin-top: 8px; }
+::placeholder { color: var(--muted); }
+textarea { resize: vertical; }
+[aria-invalid=true] { border-color: var(--danger); }
+small, details p { display: block; font-size: 13px; font-weight: 400; margin-top: 8px; }
+details, .connection { border-top: 1px solid var(--line); padding-top: 20px; }
+details:not([open]) > :not(summary) { display: none; }
+summary { display: list-item; cursor: pointer; }
+.numbers { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; margin-block: 20px; }
+.actions { justify-content: flex-end; }
+.settings { display: grid; grid-template-columns: 140px minmax(0,1fr); gap: 16px; padding: 28px; }
+.settings code { display: block; }
+.connection { grid-column: 1/-1; margin-top: 8px; gap: 16px; }
+.description, [role="alert"] { margin-bottom: 20px; }
+dialog { margin: auto; padding: 28px; width: min(90%,420px); color: var(--ink); }
+dialog::backdrop { background: var(--overlay); }
+dialog .actions { margin-top: 28px; }
+.lab section, .lab form { margin-block: 16px; }
+.lab input { width: auto; }
+@media (max-width: 640px) {
+  nav { gap: 20px; }
+  main { padding-top: 32px; }
+  h1 { font-size: 25px; }
+  .record, .settings, .numbers { grid-template-columns: minmax(0,1fr); gap: 8px; }
+  .record > :last-child { text-align: left; }
+  .labels { display: none; }
+  .editor, .settings, .record { padding: 20px; }
+  dt { font-size: 13px; }
+  dd { margin-bottom: 12px; }
+  button, .button { min-height: 44px; }
+  input, textarea { font-size: 16px; }
+}

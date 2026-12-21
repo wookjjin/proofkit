@@ -1,0 +1,27 @@
+import { fileURLToPath } from 'node:url'
+import Fastify from 'fastify'
+import type { Health } from '@proofkit/contracts'
+import { projectRoutes } from './projects/project.routes.ts'
+import { scenarioRoutes } from './scenarios/scenario.routes.ts'
+import { registerErrors, Problem } from './shared/errors.ts'
+import { maxBytes, storage } from './shared/storage.ts'
+
+const defaultRoot = fileURLToPath(new URL('../../../.proofkit', import.meta.url))
+
+export function createServer(root = defaultRoot, approved = (process.env.PROOFKIT_CHECK_ORIGINS ?? '').split(',').map(s => s.trim())) {
+  const app = Fastify({ bodyLimit: maxBytes })
+  const db = storage(root)
+  registerErrors(app)
+  app.addHook('onRequest', async req => {
+    const { host, origin } = req.headers
+    if (!host || !/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host) ||
+        (origin !== undefined && origin !== 'http://' + host) ||
+        req.headers['sec-fetch-site'] === 'cross-site') {
+      throw new Problem(403, 'FORBIDDEN', '허용된 로컬 요청만 처리합니다.')
+    }
+  })
+  app.get('/health', (): Health => ({ status: 'ok' }))
+  projectRoutes(app, db, approved)
+  scenarioRoutes(app, db)
+  return app
+}

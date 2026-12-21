@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env*
+!.env.example
+.proofkit/
+playwright-report/
+test-results/
+*.tsbuildinfo

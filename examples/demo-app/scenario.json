@@ -1,0 +1,10 @@
+{
+  "title": "데모 페이지 확인",
+  "steps": [
+    { "action": "navigate", "url": "/" },
+    {
+      "action": "expectVisible",
+      "target": { "by": "role", "role": "heading", "value": "Proofkit Demo" }
+    }
+  ]
+}

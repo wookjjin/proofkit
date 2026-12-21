@@ -1,0 +1,16 @@
+{
+  "private": true,
+  "type": "module",
+  "name": "@proofkit/server",
+  "scripts": {
+    "dev": "node src/main.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@proofkit/contracts": "workspace:*",
+    "fastify": "5.12.10"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "private": true,
+  "type": "module",
+  "name": "proofkit",
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "lint": "eslint .",
+    "verify:renderers": "pnpm --dir apps/web exec node tests/verify-renderers.ts",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "dev:server": "pnpm --dir apps/server dev",
+    "dev": "pnpm dev:vapor",
+    "build": "pnpm build:vapor",
+    "dev:vapor": "pnpm --dir apps/web dev:vapor",
+    "dev:vdom": "pnpm --dir apps/web dev:vdom",
+    "build:vapor": "pnpm --dir apps/web build:vapor",
+    "build:vdom": "pnpm --dir apps/web build:vdom",
+    "test:smoke": "pnpm --dir apps/web test:smoke",
+    "test:smoke:build": "pnpm --dir apps/web test:smoke:build",
+    "test:spike": "pnpm --dir apps/server exec playwright test",
+    "test:e2e": "pnpm --dir apps/web test:e2e",
+    "test:e2e:build": "pnpm --dir apps/web test:e2e:build"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "@types/node": "26.6.12",
+    "eslint": "10.17.0",
+    "typescript-eslint": "8.76.0",
+    "eslint-plugin-vue": "10.13.0",
+    "vue-eslint-parser": "10.5.1",
+    "vitest": "5.1.2"
+  }
+}
