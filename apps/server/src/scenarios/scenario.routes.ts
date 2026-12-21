@@ -15,7 +15,13 @@ function assignIds(steps: z.infer<typeof stepSchema>[], old?: Scenario) {
   })
 }
 
-export function scenarioRoutes(app: FastifyInstance, db: Storage) {
+function checkRevision(header: string | undefined, item: Scenario) {
+  if (header !== undefined && header !== '"' + item.revision + '"') {
+    throw new Problem(412, 'REVISION_CONFLICT', '다른 곳에서 시나리오가 변경되었습니다. 최신 버전을 확인해 주세요.')
+  }
+}
+
+export function scenarioRoutes(app: FastifyInstance, db: Storage, active: (id: string) => boolean) {
   const path = '/api/projects/:id/scenarios'
   const detail = '/api/scenarios/:id'
   app.get(path, req => scenarios(db, getProject(db, paramsSchema.parse(req.params).id).id))
@@ -32,6 +38,7 @@ export function scenarioRoutes(app: FastifyInstance, db: Storage) {
   })
   app.patch(detail, req => {
     const old = findScenario(db, paramsSchema.parse(req.params).id)
+    checkRevision(req.headers['if-match'], old)
     const patch = patchScenarioSchema.parse(req.body)
     const item = scenarioSchema.parse({
       ...old, ...patch, steps: patch.steps ? assignIds(patch.steps, old) : old.steps,
@@ -40,7 +47,10 @@ export function scenarioRoutes(app: FastifyInstance, db: Storage) {
     return saveScenario(db, getProject(db, old.projectId), item)
   })
   app.delete(detail, (req, reply) => {
-    deleteScenario(db, paramsSchema.parse(req.params).id)
+    const item = findScenario(db, paramsSchema.parse(req.params).id)
+    checkRevision(req.headers['if-match'], item)
+    if (active(item.id)) throw new Problem(409, 'RUN_ACTIVE', '실행 중인 시나리오는 삭제할 수 없습니다.')
+    deleteScenario(db, item.id)
     return reply.code(204).send()
   })
 }

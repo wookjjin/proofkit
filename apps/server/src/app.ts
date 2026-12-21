@@ -1,3 +1,4 @@
+import { runRoutes } from './runs/run.routes.ts'
 import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import type { Health } from '@proofkit/contracts'
@@ -8,7 +9,15 @@ import { maxBytes, storage } from './shared/storage.ts'
 
 const defaultRoot = fileURLToPath(new URL('../../../.proofkit', import.meta.url))
 
-export function createServer(root = defaultRoot, approved = (process.env.PROOFKIT_CHECK_ORIGINS ?? '').split(',').map(s => s.trim())) {
+function origins(value?: string) {
+  return (value ?? '').split(',').map(s => s.trim()).filter(Boolean)
+}
+
+export function createServer(
+  root = defaultRoot,
+  approved = origins(process.env.PROOFKIT_CHECK_ORIGINS),
+  runOrigins = origins(process.env.PROOFKIT_RUN_ORIGINS),
+) {
   const app = Fastify({ bodyLimit: maxBytes })
   const db = storage(root)
   registerErrors(app)
@@ -22,6 +31,7 @@ export function createServer(root = defaultRoot, approved = (process.env.PROOFKI
   })
   app.get('/health', (): Health => ({ status: 'ok' }))
   projectRoutes(app, db, approved)
-  scenarioRoutes(app, db)
+  const runs = runRoutes(app, db, runOrigins)
+  scenarioRoutes(app, db, runs.blocks)
   return app
 }

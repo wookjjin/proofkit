@@ -4,11 +4,47 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Proofkit Demo</title>
+  <style>
+    body { font: 16px/1.6 system-ui; color: #182138; background: #f7f8fb; }
+    main { max-width: 400px; margin: 8vh auto; padding: 24px; }
+    form, label { display: grid; gap: 8px; }
+    form { gap: 16px; }
+    input, select, button { padding: 10px; font: inherit; }
+    button { background: #4638cd; color: white; border: none; border-radius: 8px; cursor: pointer; }
+    [role=alert] { color: #b32631; }
+  </style>
 </head>
 <body>
   <main>
     <h1>Proofkit Demo</h1>
-    <p>브라우저 검증용 로컬 데모 페이지입니다.</p>
+    <p>로컬 테스트 전용 데모입니다. 실제 계정 정보는 입력하지 마세요.</p>
+    <form autocomplete="off">
+      <label>이메일<input type="email" id="email" required></label>
+      <label>비밀번호<input type="password" id="password" placeholder="테스트 비밀번호" required></label>
+      <label>환경<select data-testid="environment"><option value="">선택</option><option value="test">테스트</option></select></label>
+      <div><input id="agree" type="checkbox"><label for="agree" style="display:inline">테스트 이용 동의</label></div>
+      <button>로그인</button>
+      <p role="alert"></p>
+    </form>
+    <h2 hidden>대시보드</h2>
   </main>
+  <script>
+    const form = document.querySelector('form')
+    form.addEventListener('submit', event => {
+      event.preventDefault()
+      const error = document.querySelector('[role=alert]')
+      if (document.querySelector('select').value !== 'test' || !document.querySelector('#agree').checked) {
+        error.textContent = '환경과 동의를 확인하세요.'
+      } else if (document.querySelector('#email').value !== 'demo@example.test' ||
+                 document.querySelector('#password').value !== 'demo-only') {
+        error.textContent = '로그인 정보를 확인하세요.'
+      } else {
+        history.pushState(null, '', '/dashboard')
+        form.hidden = true
+        form.style.display = 'none'
+        document.querySelector('h2').hidden = false
+      }
+    })
+  </script>
 </body>
 </html>

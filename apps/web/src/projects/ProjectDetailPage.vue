@@ -82,7 +82,7 @@ async function remove() {
         <span role="status">{{ result }}</span>
       </dd>
     </dl>
-    <ScenarioList :items="data.items" />
+    <ScenarioList :project-id="data.project.id" :items="data.items" />
     <dialog ref="dialog" aria-labelledby="delete-title">
       <h2 id="delete-title">프로젝트를 삭제할까요?</h2>
       <p>‘{{ data.project.name }}’ 프로젝트를 삭제하면 복구할 수 없습니다.</p>

@@ -113,3 +113,78 @@ PROOFKIT_CHECK_ORIGINS=http://127.0.0.1:3000 pnpm dev:server
 
 프로젝트 제한 시간과 5초 중 짧은 값을 적용한다. 리다이렉트는 따라가지 않는다. 404나 405도 HTTP 응답으로 표시한다.
 이 결과는 네트워크 도달 여부만 나타내며 로그인 성공이나 화면 정상 동작을 보장하지 않는다. 결과를 파일에 저장하지 않는다.
+
+## Day 4 결정 (2026-12-21 KST)
+
+### D023 — 수동 편집과 검토 (D018 확장, D021의 읽기 전용 목록 대체)
+
+프로젝트 아래 scenarios/new, scenarios/:scenarioId, scenarios/:scenarioId/edit로 이동한다.
+편집 중 상태와 임시 키는 페이지에만 유지한다. 위·아래 이동 시 현재 선택과 서버 ID를 보존하고 새 단계의 ID는 서버가 발급한다.
+단계 수는 공유 계약의 200개 제한을 따른다. 검토 후 명시적으로 저장하며 assertion이 없으면 초안으로 표시한다.
+별도 초안 플래그나 자동 저장은 추가하지 않았다. expectText는 정확한 텍스트 일치로 정했다. 실행 구현과 검증은 Day 5에 진행한다.
+
+검토 JSON에서는 fill, selectOption의 값과 URL 쿼리·해시를 가린다. 제목, 설명, 요구사항, Locator 등 자유 입력에 포함된
+비밀값은 자동 식별하지 않는다. 편집 필드와 로컬 JSON에는 실제 값이 남는다.
+
+### D024 — Revision 충돌 처리
+
+편집기 PATCH와 DELETE는 로드한 revision을 따옴표로 감싼 If-Match 헤더로 전송한다.
+단일 프로세스의 동기 저장 구간에서 비교하며 다르면 412 REVISION_CONFLICT로 거부한다.
+편집 내용은 유지하고 자동 덮어쓰기나 병합은 하지 않는다. 기존 클라이언트 호환을 위해 헤더 없는 요청은 종전처럼 처리한다.
+
+### D025 — 단계 편집 화면
+
+ui-ux-pro-max의 접근성 지침을 적용해 검토 실패 시 요약에 포커스를 주고 각 항목에서 문제 필드로 이동한다.
+hallmark의 앱 화면 기준으로 단계 목록은 동작과 대상만 두 줄로 표시한다. 760px 이하에서는 선택한 행 아래에서 바로 편집한다.
+impeccable로 실제 화면의 대비, 긴 주소와 대상, 키보드 포커스를 확인했다. 데스크톱에서는 긴 목록 옆 설정 영역을 고정한다.
+
+## Day 5 결정 (2026-12-21 KST)
+
+### D026 — 고정 Chromium Runner 채택 (D006, D010, D020 확장)
+
+POST /api/scenarios/:id/runs는 본문 없이 검토한 버전의 If-Match(예: "3")를 요구한다.
+없거나 다르면 412, 진행 중인 실행이 있으면 409, 검증 단계가 없으면 400이다.
+접수하면 202와 새 id, queued를 반환한다. 실행 전체를 대기시키는 큐는 없다.
+재실행도 같은 API를 사용한다. 버전이 바뀌면 시나리오 확인 화면에서 최신 내용을 검토한 뒤 실행한다.
+
+서버는 .proofkit/projects/<project-id>/runs/<run-id>에 프로젝트 설정과 저장 시나리오를
+scenario.snapshot.json으로 고정하고 run.json의 상태를 관리한다. GET /api/runs/:id와
+GET /api/projects/:id/runs는 실행 결과만 반환한다. Snapshot은 입력값을 평문으로 포함하므로 테스트 계정만 사용한다.
+실행 중 원본 수정은 현재 실행에 영향을 주지 않으며 시나리오 삭제는 409로 거부한다.
+
+Playwright CLI를 고정 인자와 shell:false로 실행한다. 전용 설정에서 단일 worker, 재시도 0,
+고정 run.spec.ts, 격리된 Chromium 컨텍스트를 사용한다. 각 test.step은 기존 단계 ID로 식별한다.
+임시 steps.json과 종료 코드를 함께 검증한다. 첫 실패 이후 단계는 skipped다.
+expectText는 Playwright toHaveText 문자열 비교(공백 정규화 후 전체 일치), expectUrl은
+프로젝트 URL 기준으로 해석한 전체 주소 일치다. CSS는 css=로 한정하고 선택자 체인은 거부한다.
+
+### D027 — 실행 대상과 프로세스 수명
+
+PROOFKIT_RUN_ORIGINS는 연결 확인용 PROOFKIT_CHECK_ORIGINS와 별도로 관리한다.
+기본값은 빈 목록이며 프로젝트에 등록된 모든 Origin이 서버 승인 목록에 있어야 한다.
+Origin은 경로 없이 쉼표로 구분한다. 사용자가 관리하는 로컬 데모 실행 예시는 다음과 같다.
+각 명령은 저장소 루트에서 별도 터미널로 실행한다.
+
+```sh
+pnpm dev:demo
+PROOFKIT_RUN_ORIGINS=http://127.0.0.1:3900 pnpm dev:server
+pnpm dev
+```
+
+웹에서 기본 URL이 http://127.0.0.1:3900인 프로젝트를 만들고 examples/demo-app/scenarios의
+수동 예시를 참고해 저장한 뒤 실행한다. 연결 확인도 사용하려면 같은 서버 프로세스에 PROOFKIT_CHECK_ORIGINS도 설정한다.
+브라우저 요청은 컨텍스트와 Chromium Fetch에서 검사하며 팝업, WebSocket, 서비스 워커는 제한한다.
+승인한 개발 앱 전용이고 외부 호스팅을 위한 보안 격리 환경은 아니다.
+
+기본 단계 제한은 프로젝트의 10초다. 전체 제한은 15초 + 단계 수 × 단계 제한, 최대 300초다.
+종료 요청 후 최대 5초 뒤 강제 종료한다. macOS에서 자식 프로세스 그룹을 관리한다.
+실행 프로세스에는 필요한 환경 변수만 전달하고 원본 출력은 버린다. 일반 동작 실패는 assertion,
+실행기·전체 시간 문제는 infrastructure, 종료·재시작 중단은 interrupted로 분류한다.
+서버 시작 시 queued/running을 failed로 복구하며 자동 재실행하지 않는다.
+
+### D028 — 결과 화면과 다음 단계
+
+`/runs/:runId`에서 약 1초마다 REST로 조회한다. 화면을 벗어나면 조회만 중단한다.
+종료 후 단계별 결과와 시간을 표시하며 실행 중인 단계별 진행 데이터는 Day 8에 다룬다.
+ui-ux-pro-max의 단일 상태 안내, hallmark의 절제된 목록과 실데이터, impeccable의 시간 정렬과
+모바일 줄바꿈을 적용했다. Evidence, SSE, 이력 화면 및 보고서는 후속 일정으로 유지한다.

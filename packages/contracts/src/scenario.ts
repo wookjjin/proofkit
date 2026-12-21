@@ -21,12 +21,15 @@ export const stepSchema = z.discriminatedUnion('action', [
   step('expectText').extend({ target, value }),
   step('expectUrl').extend({ value: url }),
 ])
-const steps = z.array(stepSchema).max(200).refine(items => {
+export type StepInput = z.infer<typeof stepSchema>
+export const stepLimit = 200
+const steps = z.array(stepSchema).max(stepLimit).refine(items => {
   const ids = items.flatMap(item => item.id ? [item.id] : [])
   return new Set(ids).size === ids.length
 }, '단계 ID가 중복되었습니다.')
 const fields = z.strictObject({ title, description, requirements: description.optional(), steps })
 export const createScenarioSchema = fields.extend({ description: description.default('') })
+export type ScenarioInput = z.output<typeof createScenarioSchema>
 export const patchScenarioSchema = fields.partial().refine(data => Object.keys(data).length > 0)
 export const scenarioSchema = fields.extend({
   ...metadata, projectId: idSchema, revision: z.int().positive(),
@@ -44,9 +47,11 @@ export const runnableSchema = scenarioSchema.refine(
   { path: ['steps'], message: '실행하려면 검증 단계가 필요합니다.' },
 )
 
+export function destinationAllowed(project: Project, step: StepInput) {
+  const path = step.action === 'navigate' ? step.url : step.action === 'expectUrl' ? step.value : null
+  return path === null || project.allowedOrigins.includes(httpUrl(path, project.baseUrl)?.origin ?? '')
+}
+
 export function destinationsAllowed(project: Project, scenario: Scenario) {
-  return scenario.steps.every(step => {
-    const path = step.action === 'navigate' ? step.url : step.action === 'expectUrl' ? step.value : null
-    return path === null || project.allowedOrigins.includes(httpUrl(path, project.baseUrl)?.origin ?? '')
-  })
+  return scenario.steps.every(step => destinationAllowed(project, step))
 }

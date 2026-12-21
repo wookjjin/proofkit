@@ -124,3 +124,17 @@ test('malformed JSON, oversized body and unknown route use the error contract', 
   }
   await request('GET', '/api/unknown', 404)
 })
+
+test('conditional edits and deletes reject a stale revision without modifying the scenario', async () => {
+  const item = await request('POST', projects + '/' + (await project()).id + '/scenarios', 201, draft)
+  const url = '/api/scenarios/' + item.id
+  const headers = { 'if-match': '"1"' }
+  const edited = await app.inject({ method: 'PATCH', url, headers, payload: { title: 'Current' } })
+  expect(edited.statusCode).toBe(200)
+  for (const method of ['PATCH', 'DELETE'] as const) {
+    const res = await app.inject({ method, url, headers, payload: method === 'PATCH' ? { title: 'Stale' } : undefined })
+    expect(res.statusCode).toBe(412)
+    expect(errorSchema.parse(res.json()).code).toBe('REVISION_CONFLICT')
+  }
+  expect(await request('GET', url, 200)).toEqual(edited.json())
+})

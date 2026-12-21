@@ -1,0 +1,67 @@
+{
+  "title": "로그인 성공",
+  "steps": [
+    {
+      "action": "navigate",
+      "url": "/login"
+    },
+    {
+      "action": "fill",
+      "target": {
+        "by": "label",
+        "value": "이메일"
+      },
+      "value": "demo@example.test"
+    },
+    {
+      "action": "fill",
+      "target": {
+        "by": "placeholder",
+        "value": "테스트 비밀번호"
+      },
+      "value": "demo-only"
+    },
+    {
+      "action": "selectOption",
+      "target": {
+        "by": "testId",
+        "value": "environment"
+      },
+      "value": "test"
+    },
+    {
+      "action": "check",
+      "target": {
+        "by": "css",
+        "value": "#agree"
+      }
+    },
+    {
+      "action": "click",
+      "target": {
+        "by": "role",
+        "role": "button",
+        "value": "로그인"
+      }
+    },
+    {
+      "action": "expectUrl",
+      "value": "/dashboard"
+    },
+    {
+      "action": "expectVisible",
+      "target": {
+        "by": "text",
+        "value": "대시보드"
+      }
+    },
+    {
+      "action": "expectText",
+      "target": {
+        "by": "css",
+        "value": "h2"
+      },
+      "value": "대시보드"
+    }
+  ]
+}

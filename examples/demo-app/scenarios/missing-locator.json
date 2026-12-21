@@ -1,0 +1,20 @@
+{
+  "title": "없는 버튼 확인",
+  "steps": [
+    {
+      "action": "navigate",
+      "url": "/login"
+    },
+    {
+      "action": "click",
+      "target": {
+        "by": "testId",
+        "value": "missing"
+      }
+    },
+    {
+      "action": "expectUrl",
+      "value": "/dashboard"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "title": "잘못된 비밀번호 안내",
+  "steps": [
+    {
+      "action": "navigate",
+      "url": "/login"
+    },
+    {
+      "action": "fill",
+      "target": {
+        "by": "label",
+        "value": "이메일"
+      },
+      "value": "demo@example.test"
+    },
+    {
+      "action": "fill",
+      "target": {
+        "by": "placeholder",
+        "value": "테스트 비밀번호"
+      },
+      "value": "wrong-demo"
+    },
+    {
+      "action": "selectOption",
+      "target": {
+        "by": "testId",
+        "value": "environment"
+      },
+      "value": "test"
+    },
+    {
+      "action": "check",
+      "target": {
+        "by": "css",
+        "value": "#agree"
+      }
+    },
+    {
+      "action": "click",
+      "target": {
+        "by": "role",
+        "role": "button",
+        "value": "로그인"
+      }
+    },
+    {
+      "action": "expectText",
+      "target": {
+        "by": "css",
+        "value": "[role=alert]"
+      },
+      "value": "로그인 정보를 확인하세요."
+    }
+  ]
+}

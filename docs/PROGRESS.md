@@ -1,6 +1,6 @@
 # Development progress
 
-Last updated 2026-12-21 KST. Day 3 (scheduled 2026-12-26) COMPLETE.
+Last updated 2026-12-21 KST. Day 5 (scheduled 2026-12-28) COMPLETE.
 Pure Vapor trial adopted. VDOM on the same RC verified.
 
 ## Completed (planning only)
@@ -105,5 +105,74 @@ Preview 14173/14174 및 모드별 API 포트와 캐시를 분리해 해결했다
 입력 수정 후 남던 오류, 비활성 버튼 스타일, 입력란 테두리 대비(초기 2.05:1)를 수정했다.
 Hallmark 렌더링용 puppeteer-core는 임시 경로에만 설치했다. 외부 개발·스테이징 앱은 검사하지 않았다.
 
-다음 Day 4에는 시나리오 편집, 단계 추가·삭제·순서 변경, Locator와 값 입력, 검토 및 저장을 구현한다.
+Day 3 종료 당시 계획에 따라 Day 4에는 시나리오 편집, 단계 추가·삭제·순서 변경, Locator와 값 입력, 검토 및 저장을 구현한다.
 현재 차단 사항 없음.
+
+## Day 4 완료 (2026-12-21 KST, 예정일 12월 27일)
+
+- [x] apps/web/src/app/router.ts, projects/ProjectDetailPage.vue, scenarios/ScenarioList.vue와 ScenarioPage.vue에서 생성·상세·수정·삭제를 연결했다. 프로젝트 소속이 다르면 편집기를 열지 않는다.
+- [x] scenarios/ScenarioEditor.vue, StepEditor.vue, ScenarioReview.vue, scenario.editor.ts 및 shared/styles.css에 8개 동작과 6개 Locator 편집, 단계 이동·삭제, 오류 위치 이동, 검토와 초안 저장, 미저장 변경 이탈 확인을 구현했다.
+- [x] packages/contracts/src/scenario.ts의 허용 주소 검사와 단계 제한을 공유한다. scenario.api.ts와 apps/server/src/scenarios/scenario.routes.ts에 조건부 수정·삭제를 연결했다.
+- [x] vitest.config.ts, apps/web/package.json, scenarios/scenario.editor.test.ts, apps/server/src/api.test.ts, apps/web/tests/scenarios.spec.ts로 단위 및 실제 HTTP 기반 브라우저 검사를 확장했다.
+
+| 명령 | 종료 코드 | 관찰 결과 |
+|---|---|---|
+| `pnpm typecheck`, `pnpm lint` | 0 | 세 패키지 타입 검사와 ESLint 통과 |
+| `pnpm test` | 0 | 15/15. 동작 변경, 단계 키, 미리보기 마스킹, 오래된 수정·삭제 요청 거부 포함 |
+| `pnpm test:spike` | 0 | 기존 로컬 데모 Chromium 검사 1/1 |
+| `pnpm verify:renderers` | 0 | 전체 SFC 15개에서 각 모드의 컴파일 helper 확인 |
+| `pnpm build:vapor`, `pnpm build:vdom` | 0 | apps/web/dist/vapor 및 dist/vdom |
+| `pnpm test:smoke`, `pnpm test:smoke:build` | 0 | Playground 개발 2/2, Preview 2/2 |
+| `pnpm test:e2e`, `pnpm test:e2e:build` | 0 | 개발 8/8, Preview 8/8. 각 모드별 프로젝트 1건과 시나리오 3건. 수정 후 ID와 버전, 새로고침, 충돌, 삭제, 초안, 모바일 키보드, 200단계 포함 |
+| `sloplint.mjs src/shared/styles.css --scope app --render` (임시 Vapor Preview에서 생성·수정·상세 URL 지정), `impeccable detect --json` | 0 | 15장 캡처. 최종 FAIL/REFLEX/WARN 각 0, Impeccable 지적 없음 |
+
+첫 `pnpm --dir apps/web exec playwright test scenarios.spec.ts`에서 양쪽 모두 오류 요약 순서가 단계 순서와 달라 실패했다.
+스키마와 Origin 오류를 단계순으로 합쳐 재검증했다. Hallmark의 첫 렌더링 검사에서 단계 행이 80px로 지적되어
+두 줄을 유지하며 52px로 줄였다. Chromium에서 375·768·1280·1440·1920px 편집 화면을 확인했다.
+기존 프로젝트 테스트와 시나리오 테스트가 서로 빈 목록 상태에 영향을 주지 않도록 제품 E2E는 한 워커로 순차 실행한다.
+
+### 다음 작업
+
+현재 차단 사항 없음. 실제 8개 동작 실행과 로그인 성공·실패 판정은 Day 5의 고정 Playwright Runner에서 검증한다.
+편집기의 JSON 미리보기는 일부 값만 가린다. 저장 파일은 평문이므로 테스트 전용 데이터를 사용한다.
+
+## Day 5 완료 (2026-12-21 KST, 예정일 12월 28일)
+
+- [x] packages/contracts/src/run.ts 및 index.ts에 Run, Snapshot, 단계 결과와 오류 코드 계약을 추가했다.
+- [x] apps/server/src/runs의 run.routes.ts, run.storage.ts, run.coordinator.ts, run.runner.ts, run.spec.ts,
+  run.actions.ts, run.locator.ts와 playwright.runner.config.ts로 실행 접수, 고정 테스트, 단일 실행,
+  영속화와 재시작 복구를 구현했다. app.ts, main.ts와 scenario.routes.ts에 종료 및 삭제 보호를 연결했다.
+- [x] examples/demo-app의 로컬 데모, 로그인 성공·잘못된 비밀번호·없는 버튼 예시, 루트 package.json과 .env.example을 갱신했다.
+- [x] apps/web/src의 scenarios/ScenarioPage.vue, app/router.ts, runs/, shared/styles.css에 명시적 실행,
+  결과 조회와 재실행을 추가했다. apps/web/package.json, tests/runs.spec.ts, 서버 projects/test-server.ts로 격리된 E2E를 구성했다.
+- [x] 서버 run.test.ts 및 run.integration.ts에서 실패 원인, 이전 결과 유지, 실행 제한 및 정리를 확인했다.
+
+### 검증 결과
+
+| 명령 | 종료 코드 | 실제 결과 |
+|---|---|---|
+| `pnpm typecheck`, `pnpm lint` | 0 | 세 패키지 타입 검사, ESLint 통과 |
+| `pnpm test` | 0 | Vitest 6개 파일 18/18. 초안·잘못된 Locator 거부, 중단 복구, 실행 잠금 해제 포함 |
+| `pnpm test:runner` | 0 | Node 통합 테스트 2/2. 실제 Chromium API 실행 8건과 자식 프로세스 예외 처리 3건 |
+| `pnpm test:spike` | 0 | Day 2 데모 제목 및 예상 실패 검증 유지 |
+| `pnpm verify:renderers` | 0 | 전체 SFC 17개 양쪽 변환 확인 |
+| `pnpm build:vapor`, `pnpm build:vdom` | 0 | 두 프로덕션 빌드 생성 |
+| `pnpm test:smoke`, `pnpm test:smoke:build` | 0 | 개발 2/2, Preview 2/2 |
+| `pnpm test:e2e`, `pnpm test:e2e:build` | 0 | 개발 10/10, Preview 10/10. 각 렌더러에서 초안 비활성, 실행 중 새로고침, 성공, 새 ID 재실행, 실패 및 건너뜀 표시 확인 |
+| `sloplint.mjs src/shared/styles.css --scope app --render` (임시 Vapor Preview의 성공·실패 URL), `impeccable detect --json` | 0 | 10개 캡처, FAIL/REFLEX/WARN 각 0. Impeccable 지적 없음 |
+| `git diff --check` | 0 | 추적 파일 공백 검사 통과 |
+
+정상 로그인 9단계와 재실행, 잘못된 비밀번호의 오류 문구 검증은 passed였다. 없는 버튼은 STEP_TIMEOUT 이후 skipped,
+중복 요소는 AMBIGUOUS, 다른 텍스트와 URL은 각각 TEXT_MISMATCH와 URL_MISMATCH로 실패했다.
+초기 리다이렉트 검사는 허용하지 않은 주소 차단을 NAVIGATION_FAILED로 분류해 실패했다. 이동 전 about:blank와
+실제 정책 차단을 분리하고 재실행해 BLOCKED 및 목적지 요청 0건을 확인했다. UI import 오타로 실패한 타입 검사와 린트도 수정 후 통과했다.
+
+전체 제한 검사는 테스트 전용 2.5초로 단축했고 RUN_TIMEOUT(2511ms)을 확인했다. 잘못된 Snapshot은 RUNNER_ERROR,
+실행 중 종료는 INTERRUPTED로 기록됐다. 각 테스트의 임시 결과와 Playwright 출력이 정리되고 run.json과 Snapshot만 남았다.
+실행 중 동시 요청·삭제는 409, 다른 버전은 412, 서버 승인 없는 대상은 403이었다. API 재시작 후 과거 결과가 유지됐다.
+
+### 남은 범위와 다음 작업
+
+로컬 macOS 및 Chromium에서 검증했다. 실제 5분 대기, Windows 프로세스 종료 방식, 외부 스테이징은 미검증이다.
+실행 시간과 전체 결과는 REST에서 제공한다. 스크린샷·Trace 수집은 Day 7, 실시간 Reporter·SSE는 Day 8에 진행한다.
+Day 6에는 선택적 서버 키로 AI 초안을 생성하고 검토 후 명시적으로 저장하는 흐름을 구현한다. 현재 차단 사항 없음.
