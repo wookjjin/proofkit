@@ -1,3 +1,4 @@
+import { generationRoutes, type Generator } from './scenarios/generation.ts'
 import { runRoutes } from './runs/run.routes.ts'
 import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
@@ -17,6 +18,7 @@ export function createServer(
   root = defaultRoot,
   approved = origins(process.env.PROOFKIT_CHECK_ORIGINS),
   runOrigins = origins(process.env.PROOFKIT_RUN_ORIGINS),
+  generate?: Generator,
 ) {
   const app = Fastify({ bodyLimit: maxBytes })
   const db = storage(root)
@@ -33,5 +35,6 @@ export function createServer(
   projectRoutes(app, db, approved)
   const runs = runRoutes(app, db, runOrigins)
   scenarioRoutes(app, db, runs.blocks)
+  generationRoutes(app, db, generate)
   return app
 }

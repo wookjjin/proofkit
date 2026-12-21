@@ -42,10 +42,15 @@ export const scenarioSchema = fields.extend({
   })),
 })
 export type Scenario = z.infer<typeof scenarioSchema>
+export function needsTestValue(step: StepInput) {
+  return step.action === 'fill' && /<TEST_(EMAIL|PASSWORD|VALUE)>/.test(step.value)
+}
+
 export const runnableSchema = scenarioSchema.refine(
   s => s.steps.some(step => step.action.startsWith('expect')),
   { path: ['steps'], message: '실행하려면 검증 단계가 필요합니다.' },
-)
+).refine(s => !s.steps.some(needsTestValue),
+  { path: ['steps'], message: '테스트 전용 입력값을 지정해 주세요.' })
 
 export function destinationAllowed(project: Project, step: StepInput) {
   const path = step.action === 'navigate' ? step.url : step.action === 'expectUrl' ? step.value : null

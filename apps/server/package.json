@@ -3,12 +3,13 @@
   "type": "module",
   "name": "@proofkit/server",
   "scripts": {
-    "dev": "node src/main.ts",
+    "dev": "node --env-file-if-exists=../../.env src/main.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@proofkit/contracts": "workspace:*",
-    "fastify": "5.12.10"
+    "fastify": "5.12.10",
+    "openai": "7.80.0"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1"

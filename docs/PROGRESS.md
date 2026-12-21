@@ -1,6 +1,6 @@
 # Development progress
 
-Last updated 2026-12-21 KST. Day 5 (scheduled 2026-12-28) COMPLETE.
+Last updated 2026-12-22 KST. Day 6 (scheduled 2026-12-29) implemented. Live OpenAI validation blocked by missing configuration.
 Pure Vapor trial adopted. VDOM on the same RC verified.
 
 ## Completed (planning only)
@@ -176,3 +176,26 @@ Day 3 종료 당시 계획에 따라 Day 4에는 시나리오 편집, 단계 추
 로컬 macOS 및 Chromium에서 검증했다. 실제 5분 대기, Windows 프로세스 종료 방식, 외부 스테이징은 미검증이다.
 실행 시간과 전체 결과는 REST에서 제공한다. 스크린샷·Trace 수집은 Day 7, 실시간 Reporter·SSE는 Day 8에 진행한다.
 Day 6에는 선택적 서버 키로 AI 초안을 생성하고 검토 후 명시적으로 저장하는 흐름을 구현한다. 현재 차단 사항 없음.
+
+## Day 6 — AI 시나리오 초안 (2026-12-22 KST)
+
+요구사항과 선택적 요소 힌트로 초안을 생성하고 기존 편집기에서 검토, 수정, 저장한 뒤 명시적으로 실행하는 흐름을 구현했다.
+키나 모델이 없으면 직접 작성으로 이동한다. 설정 확인은 외부 요청을 만들지 않는다. 모델 거절, 시간 초과, 인증 오류,
+요청 제한, 불완전한 응답과 잘못된 단계는 원문을 숨기고 처리한다. 미교체 임시 입력값은 UI와 API에서 실행을 차단한다.
+
+### 검증 기록
+
+- `pnpm install --frozen-lockfile --offline`, `pnpm typecheck`, `pnpm lint` 통과. 초기 타입 검사에서 Zod 유니온의 omit 호출과 테스트의 Promise.withResolvers 호환 문제를 수정했다.
+- `pnpm test` 7개 파일 25개 통과. 생성 관련 7개 테스트가 SDK 요청 구조, 데이터 최소화, 미설정, 동시 요청, 오류 처리, 검증과 실행 차단을 확인했다.
+- `pnpm test:spike` 1개, `pnpm test:runner` 2개 통과. 실제 Chromium 성공·실패 판정과 재실행, 종료 처리 확인.
+- `pnpm verify:renderers`, `pnpm build:vapor`, `pnpm build:vdom` 통과. `pnpm test:smoke`와 `pnpm test:smoke:build` 각각 2개 통과.
+- `pnpm test:e2e` 개발 서버 12개 통과. SDK의 HTTP 응답을 모의 처리하고 실제 API와 임시 파일 저장소, 실제 Chromium을 사용했다.
+  Vapor와 VDOM에서 거절 후 입력 유지, 자동 저장·실행 방지, 임시 값 교체, 검토와 저장, 새로고침 후 로그인 9단계 성공 및 키 미설정 안내를 확인했다.
+- 375px 화면의 글자 수 표시를 오류색에서 안내색으로 수정했다. hallmark sloplint가 Vapor 생성 화면을 5가지 크기와 범위로 점검해 FAIL, REFLEX, WARN 모두 0건이었다. impeccable detect 결과도 0건이었다.
+- `pnpm test:e2e:build` 빌드 미리보기 12개 통과. 두 렌더러에서 동일한 생성·검토·수정·저장·실행 흐름을 재확인했다.
+
+### 미검증 사항과 다음 작업
+
+`pnpm test:ai:live`는 OPENAI_API_KEY와 OPENAI_MODEL이 없어 SKIP(종료 코드 2)으로 끝났다. 실제 모델의 스키마 수용과
+생성 품질은 미검증이다. 설정 후 위 명령으로 구조를 확인하고 실제 생성 초안의 요소와 검증을 검토한 뒤 데모에서 직접 실행한다.
+Day 7 범위는 실행 증거 수집과 저장이다.

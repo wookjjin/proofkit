@@ -21,6 +21,7 @@
     "test:e2e": "pnpm --dir apps/web test:e2e",
     "test:e2e:build": "pnpm --dir apps/web test:e2e:build",
     "dev:demo": "node examples/demo-app/server.ts",
+    "test:ai:live": "node --env-file-if-exists=.env apps/server/src/scenarios/generation.live.ts",
     "test:runner": "node --test apps/server/src/runs/run.integration.ts"
   },
   "devDependencies": {

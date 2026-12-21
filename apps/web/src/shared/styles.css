@@ -176,3 +176,9 @@ dialog .actions { margin-top: 28px; }
   .run-summary { padding: 16px; }
   .run-steps li { padding: 12px; gap: 8px; font-size: 14px; grid-template-columns: 24px minmax(0, 1fr) 56px 80px; }
 }
+
+.draft-note { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
+.draft-note p { flex: 1 1 320px; }
+.hint { border-top: 1px solid var(--line); padding-top: 16px; }
+.hint legend { padding-right: 12px; font-weight: 600; }
+.character-count { color: var(--muted); font-variant-numeric: tabular-nums; }
