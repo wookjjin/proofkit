@@ -1,3 +1,4 @@
+import { evidenceRoutes } from './evidence/evidence.routes.ts'
 import { generationRoutes, type Generator } from './scenarios/generation.ts'
 import { runRoutes } from './runs/run.routes.ts'
 import { fileURLToPath } from 'node:url'
@@ -35,6 +36,7 @@ export function createServer(
   projectRoutes(app, db, approved)
   const runs = runRoutes(app, db, runOrigins)
   scenarioRoutes(app, db, runs.blocks)
+  evidenceRoutes(app, db)
   generationRoutes(app, db, generate)
   return app
 }

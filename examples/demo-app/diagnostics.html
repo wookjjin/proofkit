@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>Proofkit 진단 데모</title>
+<h1>브라우저 진단</h1>
+<p id="result">요청 중</p>
+<script>
+  console.warn('Demo warning')
+  console.error('Demo error token=demo-private')
+  Promise.allSettled(['/missing?key=demo-private', '/unavailable', '/disconnect'].map(path => fetch(path)))
+    .then(() => { document.querySelector('#result').textContent = '진단 완료' })
+  throw new Error('Demo page error')
+</script>
+</html>

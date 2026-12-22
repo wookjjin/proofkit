@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EvidencePanel from '../evidence/EvidencePanel.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { idSchema, isActive, runMessages, type Run } from '@proofkit/contracts'
@@ -80,5 +81,6 @@ watch(() => [route.params.runId, attempt.value], ([key], _, cleanup) => {
       </li>
     </ol>
     <p class="run-note">검증 단계가 모두 통과해야 성공으로 판정합니다. 콘솔이나 네트워크 경고만으로 실패하지 않습니다.</p>
+    <EvidencePanel v-if="!isActive(run)" :run-id="run.id" />
   </template>
 </template>

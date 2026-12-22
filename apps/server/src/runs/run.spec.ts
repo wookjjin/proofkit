@@ -1,3 +1,5 @@
+import { basename } from 'node:path'
+import { collect } from '../evidence/evidence.collector.ts'
 import { test, type Page } from '@playwright/test'
 import { httpUrl, runSnapshotSchema, type StepResult } from '@proofkit/contracts'
 import { storage } from '../shared/storage.ts'
@@ -41,26 +43,35 @@ test('execute reviewed snapshot', async ({ page }) => {
   const blocked = await guard(page, project.allowedOrigins)
   const results: StepResult[] = scenario.steps.map(s => ({ stepId: s.id, action: s.action, status: 'pending' }))
   const record = () => db.write(results, 'steps.json')
-  for (const [index, step] of scenario.steps.entries()) {
-    const result = results[index]
-    result.status = 'running'
-    record()
-    const start = performance.now()
-    try {
-      await test.step(step.id, async () => {
-        await perform(page, project, step)
-        if (blocked()) throw new Error('Blocked')
-      })
-      result.status = 'passed'
-    } catch (error) {
-      if (page.isClosed() || !page.context().browser()?.isConnected()) throw new Error('Browser closed')
-      result.status = 'failed'
-      result.error = blocked() ? 'BLOCKED' : classify(step, error)
-      for (const rest of results.slice(index + 1)) rest.status = 'skipped'
-      throw new Error(result.error)
-    } finally {
-      result.durationMs = Math.round(performance.now() - start)
+  const evidence = await collect(page, db, basename(process.env.PROOFKIT_RUN_DIR!), scenario.steps)
+  let passed = false
+  try {
+    for (const [index, step] of scenario.steps.entries()) {
+      evidence.step(step.id)
+      const result = results[index]
+      result.status = 'running'
       record()
+      const start = performance.now()
+      try {
+        await test.step(step.id, async () => {
+          await perform(page, project, step)
+          if (blocked()) throw new Error('Blocked')
+        })
+        result.status = 'passed'
+      } catch (error) {
+        if (page.isClosed() || !page.context().browser()?.isConnected()) throw new Error('Browser closed')
+        result.status = 'failed'
+        result.error = blocked() ? 'BLOCKED' : classify(step, error)
+        for (const rest of results.slice(index + 1)) rest.status = 'skipped'
+        throw new Error(result.error)
+      } finally {
+        result.durationMs = Math.round(performance.now() - start)
+        record()
+        evidence.checkpoint()
+      }
     }
+    passed = true
+  } finally {
+    await evidence.finish(passed)
   }
 })

@@ -1,6 +1,6 @@
 # Development progress
 
-Last updated 2026-12-22 KST. Day 6 (scheduled 2026-12-29) implemented. Live OpenAI validation blocked by missing configuration.
+Last updated 2026-12-22 KST. Day 7 (scheduled 2026-12-30) implemented. Day 6 live OpenAI validation remains blocked by missing configuration.
 Pure Vapor trial adopted. VDOM on the same RC verified.
 
 ## Completed (planning only)
@@ -199,3 +199,32 @@ Day 6에는 선택적 서버 키로 AI 초안을 생성하고 검토 후 명시�
 `pnpm test:ai:live`는 OPENAI_API_KEY와 OPENAI_MODEL이 없어 SKIP(종료 코드 2)으로 끝났다. 실제 모델의 스키마 수용과
 생성 품질은 미검증이다. 설정 후 위 명령으로 구조를 확인하고 실제 생성 초안의 요소와 검증을 검토한 뒤 데모에서 직접 실행한다.
 Day 7 범위는 실행 증거 수집과 저장이다.
+
+## Day 7 — 실행 증거 (2026-12-22 KST)
+
+실행 종료 시 성공 또는 실패 화면을 캡처하고 실패 시에만 Playwright Trace를 보존한다. 실행별 진단 파일과
+evidence.json을 저장한다. 결과 화면에서 진단 요약과 수집 오류를 확인하고 ID 기반 API로 PNG, JSON과 ZIP을 열 수 있다.
+기존 실행, 일부 파일 누락, 저장 실패, 실행 중단과 재실행을 구분해 처리한다. 상세 뷰어와 보고서는 범위에서 제외했다.
+
+### 실제 Chromium 확인
+
+- 로그인 성공과 재실행에서 서로 다른 실행 ID를 확인했다. 서버를 다시 시작한 뒤 최초 실행의 메타데이터와 PNG가 동일했고 실패 실행의 목록도 유지됐다.
+- 없는 버튼 클릭이 2단계에서 STEP_TIMEOUT으로 실패했다. 실패 단계 ID가 연결된 PNG와 Trace ZIP을 확인했다. 성공 실행에는 Trace가 없었다.
+- /diagnostics에서 콘솔 경고 1건, 콘솔 오류 4건, 페이지 예외 1건, 요청 실패 1건, HTTP 오류 2건(404, 500)을 기록했다. 기대 문구가 보인 실행은 PASS였다.
+- 화면 저장 경로를 사용할 수 없게 만든 실행은 PASS와 partial을 함께 반환했다. 실패 실행에서 Trace 파일을 제거하자 partial로 바뀌고 기존 다운로드 요청은 404가 됐다.
+- 다른 실행의 증거 ID는 404, 파일명을 직접 전달한 요청은 400이었다. 기존 실행과 링크 거부, 입력값 정제, 205개 중 5개 초과 기록 처리도 별도로 검사했다.
+- 브라우저에서 다운로드한 ZIP에 대해 `unzip -t`로 trace.trace, trace.network, trace.stacks를 검사했다. 설치된 Playwright 1.66.1의 Trace Viewer를 로컬에서 Chromium으로 열어 /diagnostics 이동, ‘없는 결과’ 요소의 toBeVisible 검증과 1.2초 제한, 오류 1건을 확인했다.
+
+### 회귀 검증
+
+- `pnpm typecheck`, `pnpm lint`, `pnpm test` 8개 파일 27개, `pnpm test:spike` 1개, `pnpm test:runner` 2개 통과.
+- 초기에 테스트 대역에 context가 없었고 저장 실패 테스트가 수정 전 시나리오 버전을 요청해 412를 받았다. 대역과 최신 버전 조회, 수정 과정의 줄바꿈 오류를 고쳐 재검증했다.
+- `pnpm verify:renderers`, `pnpm build:vapor`, `pnpm build:vdom` 통과. `pnpm test:smoke`와 `pnpm test:smoke:build` 각각 2개 통과.
+- `pnpm test:e2e` 14개, `pnpm test:e2e:build` 14개 통과. Vapor와 VDOM에서 성공·실패 PNG 열기, 진단 집계, 새로고침, Trace 다운로드, 누락 응답 표시와 375px 폭을 검증했다.
+- 375px 화면을 직접 확인했다. hallmark sloplint가 지적한 행 간격을 6px에서 8px로 조정했다. Vapor 결과 화면 재검사에서 FAIL, REFLEX, WARN 모두 0건이었다. impeccable detect도 0건이었다.
+
+### 한계와 다음 작업
+
+강제 종료나 브라우저 연결 단절 시 마지막 화면과 Trace는 누락될 수 있다. 단계별로 저장된 기록은 유지한다.
+이미지와 Trace는 완전한 비식별화를 보장하지 않는다. 검증은 로컬 macOS Chromium에서 수행했다.
+Day 6 실제 모델 호출은 설정이 없어 미검증 상태로 남아 있다. 다음 작업은 Day 8 Reporter와 SSE 기반 실행 진행 상황과 재연결 처리다.

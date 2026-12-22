@@ -1,0 +1,68 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { evidenceTypes, type Evidence } from '@proofkit/contracts'
+import { failure } from '../shared/http'
+import LoadState from '../shared/LoadState.vue'
+import { getEvidence } from './evidence.api'
+
+const props = defineProps<{ runId: string }>()
+const data = ref<Evidence>()
+const message = ref('')
+const attempt = ref(0)
+const rows = computed(() => {
+  const current = data.value
+  if (!current) return []
+  const s = current.summary
+  const counts = {
+    console: '경고 ' + s.consoleWarnings + '건 · 오류 ' + s.consoleErrors + '건',
+    pageerror: s.pageErrors + '건',
+    network: '요청 실패 ' + s.failedRequests + '건 · HTTP 오류 ' + s.httpErrors + '건',
+  }
+  return evidenceTypes.flatMap(type => {
+    const file = current.artifacts.find(a => a.type === type)
+    if (!file) return []
+    const labels = {
+      screenshot: file.fileName === 'success.png' ? '성공 화면' : '실패 화면',
+      console: '콘솔', pageerror: '페이지 오류', network: '네트워크', trace: 'Playwright Trace',
+    }
+    const size = file.sizeBytes >= 1048576 ? (file.sizeBytes / 1048576).toFixed(1) + ' MB'
+      : Math.ceil(file.sizeBytes / 1024) + ' KB'
+    return [{ id: file.id, type, label: labels[type],
+      info: type === 'screenshot' || type === 'trace' ? size : counts[type],
+      action: type === 'trace' ? '다운로드' : type === 'screenshot' ? '열기' : '기록 보기' }]
+  })
+})
+watch(() => [props.runId, attempt.value], async (_, __, cleanup) => {
+  const controller = new AbortController()
+  cleanup(() => controller.abort())
+  data.value = undefined
+  message.value = ''
+  try {
+    const result = await getEvidence(props.runId, controller.signal)
+    if (!controller.signal.aborted) data.value = result
+  } catch (error) {
+    if (!controller.signal.aborted) message.value = failure(error).message
+  }
+}, { immediate: true })
+</script>
+<template>
+  <section class="evidence" aria-labelledby="evidence-title">
+    <h2 id="evidence-title">실행 증거</h2>
+    <p v-if="!data && !message">증거를 불러오는 중…</p>
+    <LoadState v-else-if="!data" :message="message" @retry="attempt++" />
+    <template v-else>
+      <p v-if="data.status === 'unavailable'">이 실행에는 확인할 수 있는 증거가 없습니다.</p>
+      <p v-if="data.issues.length" role="alert">{{ data.issues.join(' ') }}</p>
+      <p v-if="data.summary.dropped">한도를 넘어 생략한 기록 {{ data.summary.dropped }}건</p>
+      <ul v-if="rows.length" class="sheet">
+        <li v-for="row in rows" :key="row.id">
+          <strong>{{ row.label }}</strong>
+          <span>{{ row.info }}</span>
+          <a :href="'/api/runs/' + runId + '/evidence/' + row.id" :aria-label="row.label + ' ' + row.action"
+            :target="row.type === 'trace' ? undefined : '_blank'" rel="noopener noreferrer">{{ row.action }}</a>
+        </li>
+      </ul>
+      <p v-if="rows.length" class="run-note">화면과 Trace에 민감한 정보가 포함될 수 있습니다. 공유 전에 내용을 확인하세요.</p>
+    </template>
+  </section>
+</template>

@@ -2,11 +2,11 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer as httpServer } from 'node:http'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { acceptedSchema, isActive, runSchema, scenarioSchema, type Scenario } from '@proofkit/contracts'
+import { evidenceSchema, type EvidenceType, acceptedSchema, isActive, runSchema, scenarioSchema, type Scenario } from '@proofkit/contracts'
 import { createServer } from '../app.ts'
 import { demoServer } from '../../../../examples/demo-app/server.ts'
 
@@ -64,6 +64,17 @@ test('real Chromium runner via the API', { timeout: 120000 }, async t => {
     assert.equal(res.statusCode, 202, res.body)
     return acceptedSchema.parse(res.json()).id
   }
+  const evidencePath = (id: string) => '/api/runs/' + id + '/evidence'
+  const evidence = async (id: string) => evidenceSchema.parse((await app.inject(evidencePath(id))).json())
+  async function artifact(id: string, type: EvidenceType) {
+    const item = (await evidence(id)).artifacts.find(a => a.type === type)
+    assert(item, type)
+    const response = await app.inject(evidencePath(id) + '/' + item.id)
+    assert.equal(response.statusCode, 200)
+    assert.equal(response.rawPayload.length, item.sizeBytes)
+    assert.match(String(response.headers['content-type']), new RegExp(item.mimeType))
+    return response.rawPayload
+  }
   const login = await create(await fixture('login-success'))
   assert.equal((await submit(login, 2)).statusCode, 412)
   const id = await start(login)
@@ -72,6 +83,11 @@ test('real Chromium runner via the API', { timeout: 120000 }, async t => {
   const first = await wait(id)
   assert.equal(first.status, 'passed', JSON.stringify(first))
   assert(first.stepResults.every(s => s.status === 'passed'))
+  const original = await evidence(id)
+  assert.equal(original.status, 'complete', JSON.stringify(original))
+  assert(!original.artifacts.some(a => a.type === 'trace'))
+  const png = await artifact(id, 'screenshot')
+  assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a')
   const again = await start(login)
   assert.notEqual(id, again)
   await app.inject({ method: 'PATCH', url: '/api/scenarios/' + login.id, payload: { title: 'Edited' } })
@@ -79,11 +95,41 @@ test('real Chromium runner via the API', { timeout: 120000 }, async t => {
   assert.equal(repeated.status, 'passed')
   assert.equal(repeated.scenarioRevision, 1)
   assert.equal(repeated.scenarioTitle, login.title)
+  const edited = scenarioSchema.parse((await app.inject('/api/scenarios/' + login.id)).json())
+  const noCapture = await start(edited)
+  await writeFile(join(root, 'projects', project.id, 'runs', noCapture, 'screenshots'), 'simulate storage failure')
+  assert.equal((await wait(noCapture)).status, 'passed')
+  const partial = await evidence(noCapture)
+  assert.equal(partial.status, 'partial')
+  assert(!partial.artifacts.some(a => a.type === 'screenshot'))
+  assert.match(partial.issues.join(' '), /화면/)
   const invalid = await create(await fixture('login-invalid'))
   assert.equal((await wait(await start(invalid))).status, 'passed')
   const missing = await wait(await start(await create(await fixture('missing-locator'))))
   assert.deepEqual(missing.stepResults.map(s => s.status), ['passed', 'failed', 'skipped'])
   assert.equal(missing.error, 'STEP_TIMEOUT')
+  const failure = await evidence(missing.id)
+  assert.equal(failure.status, 'complete', JSON.stringify(failure))
+  assert.equal(failure.artifacts.find(a => a.type === 'screenshot')?.stepId, missing.stepResults[1].stepId)
+  assert.equal((await artifact(missing.id, 'trace')).toString('hex', 0, 4), '504b0304')
+  assert.equal((await artifact(missing.id, 'screenshot')).toString('hex', 0, 8), '89504e470d0a1a0a')
+  assert.equal((await app.inject(evidencePath(again) + '/' + original.artifacts[0].id)).statusCode, 404)
+  assert.equal((await app.inject(evidencePath(again) + '/trace.zip')).statusCode, 400)
+  const diagnostics = await wait(await start(await create({ title: 'Diagnostics', steps: [
+    { action: 'navigate', url: '/diagnostics' },
+    { action: 'expectVisible', target: { by: 'text', value: '진단 완료' } },
+  ] })))
+  assert.equal(diagnostics.status, 'passed')
+  const { summary } = await evidence(diagnostics.id)
+  t.diagnostic(JSON.stringify(summary))
+  assert(summary.consoleErrors && summary.consoleWarnings && summary.pageErrors && summary.failedRequests)
+  const network = (await artifact(diagnostics.id, 'network')).toString()
+  assert.match(network, /"status":404/)
+  assert.match(network, /"status":500/)
+  assert.match(network, /requestFailed/)
+  assert(!network.includes('demo-private'))
+  assert(!(await artifact(diagnostics.id, 'console')).toString().includes('demo-private'))
+  assert.match((await artifact(diagnostics.id, 'pageerror')).toString(), /Demo page error/)
   const navigate = { action: 'navigate', url: '/login' }
   const expectUrl = { action: 'expectUrl', value: '/wrong' }
   for (const [code, steps] of [
@@ -100,8 +146,15 @@ test('real Chromium runner via the API', { timeout: 120000 }, async t => {
   await app.close()
   app = createServer(root, [], [])
   assert.deepEqual(await get(id), first)
+  assert.deepEqual(await evidence(id), original)
+  assert.deepEqual(await artifact(id, 'screenshot'), png)
+  assert.deepEqual(await evidence(missing.id), failure)
+  await rm(join(root, 'projects', project.id, 'runs', missing.id, 'trace.zip'))
+  assert.equal((await evidence(missing.id)).status, 'partial')
+  const trace = failure.artifacts.find(a => a.type === 'trace')!
+  assert.equal((await app.inject(evidencePath(missing.id) + '/' + trace.id)).statusCode, 404)
   assert.equal((await submit(invalid)).statusCode, 403)
-  assert.equal((await app.inject(prefix + '/runs')).json().length, 8)
+  assert.equal((await app.inject(prefix + '/runs')).json().length, 10)
 })
 
 test('child deadline, invalid snapshot and shutdown cleanup', { timeout: 30000 }, async t => {
@@ -140,7 +193,13 @@ test('child deadline, invalid snapshot and shutdown cleanup', { timeout: 30000 }
     const run = getRun(db, id)
     assert.equal(run.error, expected)
     assert.equal(run.status, 'failed')
-    assert.deepEqual(storage(runDirectory(db, run)).list(), ['run.json', 'scenario.snapshot.json'])
+    const stored = storage(runDirectory(db, run)).list()
+    assert(stored.includes('run.json') && stored.includes('scenario.snapshot.json'))
+    assert(!stored.includes('playwright') && !stored.includes('steps.json'))
+    if (stored.includes('evidence.json')) {
+      const data = (await app.inject('/api/runs/' + id + '/evidence')).json()
+      assert.notEqual(data.status, 'collecting')
+    }
     t.diagnostic(expected + ' ' + run.durationMs + ' ms')
   }
 })
