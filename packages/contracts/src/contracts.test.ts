@@ -37,3 +37,9 @@ test('draft, duplicate IDs and run eligibility', () => {
   expect(runnableSchema.safeParse(saved).success).toBe(false)
   runnableSchema.parse({ ...saved, steps: [{ ...step, action: 'expectVisible' }] })
 })
+
+test('manual scenarios accept 200 steps and reject 201', () => {
+  const steps = Array.from({ length: 200 }, () => ({ action: 'expectUrl', value: '/' }))
+  expect(createScenarioSchema.safeParse({ title: 'Boundary', steps }).success).toBe(true)
+  expect(createScenarioSchema.safeParse({ title: 'Boundary', steps: [...steps, steps[0]] }).success).toBe(false)
+})

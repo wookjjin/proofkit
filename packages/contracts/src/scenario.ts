@@ -7,6 +7,22 @@ export const locatorSchema = z.discriminatedUnion('by', [
   locator('role').extend({ role: title }), locator('label'), locator('placeholder'),
   locator('text'), locator('testId'), locator('css'),
 ])
+const roles = new Set<string>([
+  'alert','alertdialog','application','article','banner','blockquote','button','caption','cell','checkbox',
+  'code','columnheader','combobox','complementary','contentinfo','definition','deletion','dialog','directory',
+  'document','emphasis','feed','figure','form','generic','grid','gridcell','group','heading','img','insertion',
+  'link','list','listbox','listitem','log','main','marquee','math','menu','menubar','menuitem','menuitemcheckbox',
+  'menuitemradio','meter','navigation','none','note','option','paragraph','presentation','progressbar','radio',
+  'radiogroup','region','row','rowgroup','rowheader','scrollbar','search','searchbox','separator','slider',
+  'spinbutton','status','strong','subscript','superscript','switch','tab','table','tablist','tabpanel','term',
+  'textbox','time','timer','toolbar','tooltip','tree','treegrid','treeitem',
+])
+
+export function supportedLocator(target: z.infer<typeof locatorSchema>) {
+  if (target.by === 'role') return roles.has(target.role)
+  return target.by !== 'css' || !target.value.includes('>>')
+}
+
 const target = locatorSchema
 const value = z.string().max(4096)
 const url = text.refine(s => !!httpUrl(s, 'http://localhost/'), '올바른 경로 또는 HTTP(S) 주소가 필요합니다.')

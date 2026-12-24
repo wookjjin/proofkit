@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { idSchema, isActive, runSchema, type Run, type RunSnapshot } from '@proofkit/contracts'
-import { missing } from '../shared/errors.ts'
+import { missing, Problem } from '../shared/errors.ts'
 import type { Storage } from '../shared/storage.ts'
 import { projectIds } from '../projects/project.storage.ts'
 
@@ -26,14 +26,22 @@ export function queue(db: Storage, snapshot: RunSnapshot): Run {
 }
 
 function read(db: Storage, projectId: string, id: string) {
-  const run = db.read(runSchema, ...directory(projectId, id), 'run.json')
-  if (run.id !== id || run.projectId !== projectId) throw new Error('Invalid run record')
-  return run
+  try {
+    const run = db.read(runSchema, ...directory(projectId, id), 'run.json')
+    if (run.id !== id || run.projectId !== projectId) throw new Error('Invalid run record')
+    return run
+  } catch {
+    throw new Problem(500, 'RUN_UNREADABLE', '실행 기록을 읽을 수 없습니다. 원본 파일과 저장소 권한을 확인해 주세요.')
+  }
 }
-export function listRuns(db: Storage, projectId: string) {
-  return db.list('projects', projectId, 'runs')
-    .filter(id => idSchema.safeParse(id).success && db.list(...directory(projectId, id)).includes('run.json'))
-    .map(id => read(db, projectId, id)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+export function listRuns(db: Storage, projectId: string, unreadable = (id: string) => console.warn('실행 기록 읽기 실패', id)) {
+  const records: Run[] = []
+  for (const id of db.list('projects', projectId, 'runs')) {
+    if (!idSchema.safeParse(id).success) continue
+    try { records.push(read(db, projectId, id)) }
+    catch { unreadable(id) }
+  }
+  return records.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
 export function getRun(db: Storage, id: string) {
   for (const projectId of projectIds(db)) {

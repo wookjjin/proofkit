@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runSnapshotSchema, type RunSnapshot } from '@proofkit/contracts'
@@ -92,4 +92,40 @@ test('duplicate, out-of-order and unrelated steps cannot advance the snapshot', 
   const { id } = runs.submit(snapshot.scenario.id, '"1"')
   await runs.close()
   expect(getRun(db, id)).toMatchObject({ seq: 4, failureKind: 'interrupted' })
+})
+
+test('a damaged run stays intact and cannot prevent restart or recovery of its sibling', async () => {
+  const db = storage(root)
+  const broken = queue(db, snapshot)
+  const valid = queue(db, snapshot)
+  const path = ['projects', broken.projectId, 'runs', broken.id, 'run.json']
+  db.write({}, ...path)
+  await app.close()
+  app = createServer(root)
+  await app.ready()
+  const history = await app.inject('/api/projects/' + broken.projectId + '/runs')
+  expect(history.headers['x-proofkit-unreadable-runs']).toBe('1')
+  expect(history.json()).toMatchObject([{ id: valid.id, failureKind: 'interrupted' }])
+  expect((await app.inject('/api/runs/' + broken.id)).json().code).toBe('RUN_UNREADABLE')
+  expect(readFileSync(db.path(...path), 'utf8')).toBe('{}')
+})
+
+test.each([1, 10])('terminal writes recover after %i simulated failures without changing the verdict', async failures => {
+  const db = storage(root)
+  let remaining = failures
+  const runs = coordinator({ ...db, write(data, ...path) {
+    if (data && typeof data === 'object' && 'completedAt' in data && data.completedAt && remaining-- > 0) {
+      throw new Error('write failed')
+    }
+    db.write(data, ...path)
+  } }, [origin], async () => 'TEXT_MISMATCH')
+  const { id } = runs.submit(snapshot.scenario.id, '"1"')
+  await runs.close()
+  if (failures > 1) {
+    expect(() => runs.flush(id)).toThrow(/저장/)
+    expect(() => runs.submit(snapshot.scenario.id, '"1"')).toThrow(/저장/)
+    remaining = 0
+    runs.flush(id)
+  }
+  expect(getRun(db, id)).toMatchObject({ seq: 2, status: 'failed', error: 'TEXT_MISMATCH' })
 })

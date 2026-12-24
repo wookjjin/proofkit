@@ -1,6 +1,6 @@
 # 11-day roadmap (KST)
 
-2026-12-24 through 2027-01-03 inclusive. Day 1 is foundation/gate; Day 2–8 core, Day 9 buffer, Day 10 integration, Day 11 release. All milestones currently pending. Keep to P0, one vertical slice, timebox UI polish. Earlier draft placed AI before runner; this plan moves a minimal runner spike early and full runner before AI so manual verification does not depend on the model.
+2026-12-24 through 2027-01-03 inclusive. Day 1 is foundation/gate; Day 2–8 core, Day 9 buffer, Day 10 integration, Day 11 release. Days 1–9 implemented as of 2026-12-24 KST. Live OpenAI validation remains blocked by missing configuration. Keep to P0, one vertical slice, timebox UI polish. Earlier draft placed AI before runner; this plan moves a minimal runner spike early and full runner before AI so manual verification does not depend on the model.
 
 | Day / date | Focus and tasks | Completion criterion |
 |---|---|---|
@@ -12,7 +12,7 @@
 | 06 Tue 12/29 | AI draft generation: server SDK, model Structured Outputs, Zod + semantic checks, refusal/errors, review/edit, optional key | Real configured model produces approved valid draft; no-key manual path works (if key absent mark real AI call unverified) |
 | 07 Wed 12/30 | Evidence: screenshot, console, pageerror, network failures + status codes, Trace failure, artifact metadata/storage | Intentional failure yields real evidence, missing artifacts reported |
 | 08 Thu 12/31 | Custom reporter NDJSON, SSE events/reconnect, snapshot sync, live progress/dashboard, durable final outcome | Browser execution updates UI; disconnect/reconnect does not stop or corrupt run |
-| 09 Fri 01/01 | Rest / buffer; only incomplete P0 or blockers | No scope expansion |
+| 09 Fri 01/01 | P0 recovery and regression review | Verified terminal write retries, unreadable record isolation and reconnect in both renderers |
 | 10 Sat 01/02 | History/results, safe evidence viewer, HTML/Markdown/JSON report, integrated demo and regression test | PASS and FAIL reproducible; evidence/export/history work; both viable renderers verified |
 | 11 Sun 01/03 | Local production builds, README/env instructions, docs/architecture diagram, demo video, release v0.1.0 (publish/tag only on user approval) | Another developer can run from README; verification results, known limitations documented |
 
@@ -29,15 +29,18 @@
 4. If P0 cannot be completed, report honestly, prioritize manual scenario → runner → evidence before optional AI enhancements. A missing real AI call is an incomplete validation, not PASS.
 
 ## Release checklist
-- [ ] Project CRUD and target validation
-- [ ] Manual scenario editor and AI draft (provider configured and tested or explicitly blocked)
-- [ ] Explicitly approved JSON-only execution / eight actions
-- [ ] Chromium PASS/FAIL, negative login expected error PASS
-- [ ] Screenshot, console/page errors, network failures/status and failure Trace
-- [ ] SSE progress, reconnect/snapshot, terminal handling
-- [ ] Persisted history and immutable revision snapshot; full rerun
-- [ ] JSON/HTML/Markdown exports and safe evidence retrieval
-- [ ] Typecheck/lint/unit/E2E/build with real results; recorded renderer gate
+- [x] Project CRUD and target validation
+- [x] Manual scenario editor and reviewed AI draft flow with mock provider
+- [ ] Live provider validation blocked by missing OPENAI_API_KEY and OPENAI_MODEL
+- [x] Explicitly approved JSON-only execution / eight actions
+- [x] Chromium PASS/FAIL, negative login expected error PASS
+- [x] Screenshot, console/page errors, network failures/status and failure Trace
+- [x] SSE progress, reconnect/snapshot, terminal handling
+- [x] Persisted history API, immutable revision snapshot and full rerun of unchanged scenario
+- [ ] Day 10 history UI and detailed evidence viewer
+- [x] ID-based evidence retrieval
+- [ ] Day 10 JSON/HTML/Markdown exports and integrated demo
+- [x] Typecheck/lint/unit/E2E/build with real results; recorded renderer gate
 - [ ] README and local setup, demo, known limitations and release notes
 
 Future: v0.2 AI failure analysis; v0.3 MCP tools; v1 CI/PR integration. Not commitments for this holiday.

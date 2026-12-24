@@ -20,9 +20,9 @@ export function createServer(
   approved = origins(process.env.PROOFKIT_CHECK_ORIGINS),
   runOrigins = origins(process.env.PROOFKIT_RUN_ORIGINS),
   generate?: Generator,
+  db = storage(root),
 ) {
   const app = Fastify({ bodyLimit: maxBytes })
-  const db = storage(root)
   registerErrors(app)
   app.addHook('onRequest', async req => {
     const { host, origin } = req.headers

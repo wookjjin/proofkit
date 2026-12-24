@@ -29,7 +29,7 @@ export function readEvidence(db: Storage, run: Run): Evidence {
   let data: Evidence
   try {
     data = db.read(evidenceSchema, 'evidence.json')
-    if (data.runId !== run.id) throw missing()
+    if (data.runId !== run.id) throw new Error('Evidence ID mismatch')
   } catch (error) {
     data = emptyEvidence(run.id)
     if (!active) data.status = 'unavailable'

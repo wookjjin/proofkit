@@ -8,7 +8,9 @@ import { consoleEventSchema, type Run } from '@proofkit/contracts'
 import { storage } from '../shared/storage.ts'
 import { collect } from './evidence.collector.ts'
 import { location, readEvidence } from './evidence.storage.ts'
-import { redact, safeUrl } from './evidence.redaction.ts'
+import { createRedactor, safeUrl } from './evidence.redaction.ts'
+
+const redact = (text: string, values: string[]) => createRedactor(values)(text)
 
 test('remove query, fragment, credentials, input values and sensitive log fields', () => {
   expect(safeUrl('https://user:pass@example.test/a?key=hidden#name')).toBe('https://example.test/a')
@@ -26,6 +28,9 @@ test('legacy runs, bounded records, interrupted collection, missing files and pr
     const db = storage(root)
     const run = { id: crypto.randomUUID(), status: 'failed' } as Run
     expect(readEvidence(db, run).status).toBe('unavailable')
+    expect(readEvidence(db, run).issues).toEqual([])
+    db.write({}, 'evidence.json')
+    expect(readEvidence(db, run).issues).toContain('증거 목록을 읽을 수 없습니다.')
     expect(() => location(db, 'trace', 'scenario.snapshot.json')).toThrow()
     expect(() => location(db, 'screenshot', '../run.json')).toThrow()
     const page = Object.assign(new EventEmitter(), { context: () => ({ tracing: {
@@ -47,4 +52,11 @@ test('legacy runs, bounded records, interrupted collection, missing files and pr
     symlinkSync(db.path('network.json'), db.path('console.json'))
     expect(readEvidence(db, run).artifacts.some(a => a.type === 'console')).toBe(false)
   } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('redact multiline credentials, encoded input and overlapping test values before truncation', () => {
+  expect(redact('info\nAuthorization:\n private', [])).not.toContain('private')
+  expect(redact('https://demo.test/users/demo%20person', ['demo person'])).not.toContain('person')
+  expect(redact('demo-private', ['demo', 'demo-private'])).not.toContain('private')
+  expect(redact('x'.repeat(500) + 'a'.repeat(4096), ['a'.repeat(4096)])).not.toContain('aaa')
 })

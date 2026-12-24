@@ -4,7 +4,7 @@ import type { Page, Request } from '@playwright/test'
 import { consoleEventSchema, networkEventSchema, type EvidenceType, type StepInput, type z } from '@proofkit/contracts'
 import type { Storage } from '../shared/storage.ts'
 import { emptyEvidence, files, location } from './evidence.storage.ts'
-import { redact, safeUrl } from './evidence.redaction.ts'
+import { createRedactor, safeUrl } from './evidence.redaction.ts'
 
 const now = () => new Date().toISOString()
 type Log = z.infer<typeof consoleEventSchema> | z.infer<typeof networkEventSchema>
@@ -13,6 +13,7 @@ type Channel = 'console' | 'pageerror' | 'network'
 export async function collect(page: Page, db: Storage, runId: string, steps: StepInput[], onSaved?: () => void) {
   const data = emptyEvidence(runId)
   const values = steps.flatMap(s => s.action === 'fill' || s.action === 'selectOption' ? [s.value] : [])
+  const redact = createRedactor(values)
   const logs: Record<Channel, Log[]> = { console: [], pageerror: [], network: [] }
   const dirty = new Set<Channel>(['console', 'pageerror', 'network'])
   let stepId: string | undefined
@@ -56,7 +57,7 @@ export async function collect(page: Page, db: Storage, runId: string, steps: Ste
   const stamp = () => ({ timestamp: now(), stepId })
   const requestInfo = (req: Request) => ({
     ...stamp(), method: req.method().slice(0, 32), resourceType: req.resourceType(),
-    url: redact(safeUrl(req.url()), values),
+    url: redact(safeUrl(req.url())),
   })
   page.on('console', msg => {
     if (closed) return
@@ -64,17 +65,17 @@ export async function collect(page: Page, db: Storage, runId: string, steps: Ste
     if (level !== 'warning' && level !== 'error') return
     if (level === 'warning') data.summary.consoleWarnings++
     else data.summary.consoleErrors++
-    add('console', { ...stamp(), level, message: redact(msg.text(), values) })
+    add('console', { ...stamp(), level, message: redact(msg.text()) })
   })
   page.on('pageerror', error => {
     if (closed) return
     data.summary.pageErrors++
-    add('pageerror', { ...stamp(), level: 'pageerror', message: redact(error.message, values) })
+    add('pageerror', { ...stamp(), level: 'pageerror', message: redact(error.message) })
   })
   page.on('requestfailed', req => {
     if (closed) return
     data.summary.failedRequests++
-    add('network', { ...requestInfo(req), type: 'requestFailed', message: redact(req.failure()?.errorText ?? '', values) })
+    add('network', { ...requestInfo(req), type: 'requestFailed', message: redact(req.failure()?.errorText ?? '') })
   })
   page.on('response', res => {
     if (closed) return

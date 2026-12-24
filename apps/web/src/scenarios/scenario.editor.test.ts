@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest'
-import { createScenarioSchema, type StepInput } from '@proofkit/contracts'
-import { changeAction, changeLocator, move, preview, row } from './scenario.editor'
+import { createScenarioSchema, type Project, type StepInput } from '@proofkit/contracts'
+import { changeAction, changeLocator, move, preview, row, validate } from './scenario.editor'
 
 test('conversion preserves identity but removes unused fields', () => {
   const id = crypto.randomUUID()
@@ -28,4 +28,13 @@ test('review masks form values and queries without changing persisted data', () 
   ] })
   expect(preview(input)).not.toContain('private')
   expect(input.steps[1]).toHaveProperty('value', 'private')
+})
+
+test('review identifies unsupported roles and chained CSS at their inputs', () => {
+  const input = createScenarioSchema.parse({ title: 'Review', steps: [
+    { action: 'click', target: { by: 'role', role: 'unknown', value: 'name' } },
+    { action: 'click', target: { by: 'css', value: 'div >> button' } },
+    { action: 'expectVisible', target: { by: 'role', role: 'button', value: 'name' } },
+  ] })
+  expect(validate({} as Project, input).map(i => [i.index, i.field])).toEqual([[0, 'target-role'], [1, 'target-value']])
 })

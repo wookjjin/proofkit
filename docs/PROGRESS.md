@@ -1,6 +1,6 @@
 # Development progress
 
-Last updated 2026-12-22 KST. Day 8 (scheduled 2026-12-31) implemented. Day 6 live OpenAI validation remains blocked by missing configuration.
+Last updated 2026-12-24 KST. Day 9 (scheduled 2027-01-01) implemented. Day 6 live OpenAI validation remains blocked by missing configuration.
 Pure Vapor trial adopted. VDOM on the same RC verified.
 
 ## Completed (planning only)
@@ -253,3 +253,30 @@ Day 6 실제 모델 호출은 설정이 없어 미검증 상태로 남아 있다
 실행 전체 이벤트 이력은 보관하지 않는다. 버퍼 유실 시 저장된 최신 상태로 복구하며 서버 중단 시 브라우저 실행을 이어서 재개하지 않는다.
 검증 환경은 로컬 macOS Chromium이다. Day 6 실제 OpenAI 호출은 설정이 없어 미검증 상태다.
 Day 9는 휴식 및 미완료 P0 점검 일정이다. 실행 이력과 상세 증거 뷰어, 보고서는 Day 10 범위로 유지한다.
+
+## Day 9 — P0 장애 복구 및 회귀 점검 (2026-12-24 KST)
+
+- [x] 수정 전 run.test.ts에서 손상 기록과 최종 쓰기 실패 테스트 3건이 실패했다. 수정 후 7건 모두 통과했다.
+  일시적 오류는 같은 순번으로 재시도하고 지속적 오류는 503으로 알린다. 저장소 복구 후 기존 판정을 저장한다.
+- [x] 실행 기록별 읽기 오류를 격리했다. 임시 저장소의 잘린 JSON을 보존한 채 서버를 재시작했다.
+  실제 Chromium에서 Vapor·VDOM 빌드 모두 손상 기록 오류와 다른 실행의 중단 상태를 확인했다.
+- [x] 재연결 중 REST 오류 안내가 덮어써지던 문제를 수정했다. 256개 버퍼 초과와 구독 해제도 검사했다.
+- [x] 원본 수정·삭제 후 재실행 동선을 분리했다. 역할과 CSS 제한을 공유하고 200·201단계 경계, 중복 ID와 수정 충돌을 점검했다.
+- [x] 증거 목록 누락·손상, 여러 줄 인증 정보, URL 경로 인코딩, 겹치는 입력 및 긴 입력의 정제를 검사했다.
+
+### 실제 검증
+
+- 로컬 macOS에서 누락된 Chromium 실행 파일을 pnpm --dir apps/web exec playwright install chromium --only-shell로 설치했다.
+- pnpm typecheck, pnpm lint, pnpm test(9개 파일 37개), pnpm test:spike(1개), pnpm test:runner(2개) 통과.
+- pnpm verify:renderers, pnpm build:vapor, pnpm build:vdom 통과. pnpm test:smoke 및 pnpm test:smoke:build 각각 2개 통과.
+- pnpm test:e2e와 pnpm test:e2e:build 각각 22개 통과. 실제 Chromium과 테스트용 저장 실패 주입을 사용했다.
+  저장 보류 중 새 실행 거부, 같은 결과 복구, 수정·삭제 후 증거 보존, SSE·REST 동시 단절 중 종료 후 복구,
+  자동 재연결 중 수동 재조회 시 구독 1개를 확인했다.
+- ui-ux-pro-max의 오류 복구 지침을 적용하고 375px 화면을 확인했다. hallmark sloplint --render는 공용 CSS를 포함한
+  실행 화면 5개 캡처에서 FAIL·REFLEX·WARN 0건, impeccable detect --json --changed는 0건이었다.
+- pnpm test:ai:live는 OPENAI_API_KEY와 OPENAI_MODEL 미설정으로 SKIP(종료 코드 2). 실제 모델 요청은 수행하지 않았다.
+
+### 한계와 다음 작업
+
+지속적인 쓰기 장애 중 서버까지 종료되면 메모리에 보류한 최종 판정은 유실될 수 있다. 손상 기록은 자동 복구하거나 삭제하지 않는다.
+이미지와 Trace는 여전히 공유 전 검토가 필요하다. Day 10은 실행 이력 화면, 상세 증거 뷰어, HTML·Markdown·JSON 보고서와 통합 데모다.

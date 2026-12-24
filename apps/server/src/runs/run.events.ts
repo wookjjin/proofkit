@@ -10,8 +10,11 @@ export function replay(events: RunEvent[], run: Run, cursor: number) {
 // Only one run can be active. Older runs always have a durable REST snapshot.
 export function runEvents() {
   const history: RunEvent[] = []
-  const listeners = new Set<(event: RunEvent) => void>()
+  const listeners = new Set<(event?: RunEvent) => void>()
   return {
+    resync() {
+      for (const send of listeners) send()
+    },
     publish(event: RunEvent) {
       if (history[0]?.runId !== event.runId) history.length = 0
       history.push(event)
@@ -29,7 +32,12 @@ export function runEvents() {
         clearInterval(heartbeat)
         listeners.delete(send)
       }
-      function send(event: RunEvent) {
+      function send(event?: RunEvent) {
+        if (!event) {
+          cleanup()
+          response.end('event: sync\ndata: {}\n\n')
+          return
+        }
         if (event.runId !== run.id) return
         const ready = response.write('id: ' + event.seq + '\nevent: ' + event.type +
           '\ndata: ' + JSON.stringify(event) + '\n\n')
@@ -45,7 +53,7 @@ export function runEvents() {
           send(event)
           if (response.writableEnded) return
         }
-      } else response.write('event: sync\ndata: {}\n\n')
+      } else if (isActive(run)) response.write('event: sync\ndata: {}\n\n')
       if (isActive(run)) listeners.add(send)
       else {
         cleanup()

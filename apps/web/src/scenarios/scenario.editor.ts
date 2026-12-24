@@ -1,4 +1,4 @@
-import { createScenarioSchema, destinationAllowed, type Project, type ScenarioInput, type StepInput } from '@proofkit/contracts'
+import { createScenarioSchema, supportedLocator, destinationAllowed, type Project, type ScenarioInput, type StepInput } from '@proofkit/contracts'
 
 export type Action = StepInput['action']
 export type Target = Extract<StepInput, { target: unknown }>['target']
@@ -69,7 +69,13 @@ export function validate(project: Project, input: ScenarioInput) {
     }
   }
   input.steps.forEach((step, index) => {
-    if (!issues.some(i => i.index === index) && !destinationAllowed(project, step)) {
+    if (issues.some(i => i.index === index)) return
+    if ('target' in step && !supportedLocator(step.target)) {
+      issues.push(step.target.by === 'role'
+        ? { index, field: 'target-role', message: '지원하는 역할을 입력해 주세요. 예를 들어 button을 사용할 수 있습니다.' }
+        : { index, field: 'target-value', message: 'CSS 선택자에서 >> 연결 구문을 제거해 주세요.' })
+    }
+    if (!destinationAllowed(project, step)) {
       issues.push({ index, field: step.action === 'navigate' ? 'url' : 'value', message: '프로젝트에서 허용한 주소를 입력해 주세요.' })
     }
   })

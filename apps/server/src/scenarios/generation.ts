@@ -1,9 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 import {
-  destinationAllowed, generatedSchema, generationRequestSchema, generationResultSchema,
+  supportedLocator, destinationAllowed, generatedSchema, generationRequestSchema, generationResultSchema,
   paramsSchema, type GenerationRequest, type Project,
 } from '@proofkit/contracts'
-import { supported } from '../runs/run.locator.ts'
 import { getProject } from '../projects/project.storage.ts'
 import { Problem } from '../shared/errors.ts'
 import type { Storage } from '../shared/storage.ts'
@@ -18,13 +17,13 @@ export async function draftFor(project: Project, input: GenerationRequest, gener
   if (sensitive.test(JSON.stringify(payload))) {
     throw new Problem(400, 'SENSITIVE_INPUT', '비밀번호나 키로 보이는 값을 제거해 주세요.')
   }
-  if (input.locatorHints?.some(h => !supported(h.target))) {
+  if (input.locatorHints?.some(h => !supportedLocator(h.target))) {
     throw new Problem(400, 'INVALID_HINT', '요소의 역할이나 CSS 선택자를 확인해 주세요.')
   }
   const parsed = generatedSchema.safeParse(await generate(payload))
   if (!parsed.success) throw invalidDraft()
   for (const step of parsed.data.steps) {
-    if (!destinationAllowed(project, step) || ('target' in step && !supported(step.target))) throw invalidDraft()
+    if (!destinationAllowed(project, step) || ('target' in step && !supportedLocator(step.target))) throw invalidDraft()
     if (step.action === 'fill' && !['<TEST_EMAIL>', '<TEST_PASSWORD>', '<TEST_VALUE>'].includes(step.value)) {
       step.value = '<TEST_VALUE>'
     }

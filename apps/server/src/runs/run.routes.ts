@@ -15,12 +15,24 @@ export function runRoutes(app: FastifyInstance, db: Storage, approved: string[])
     const result = runs.submit(paramsSchema.parse(req.params).id, req.headers['if-match'])
     return reply.code(202).send(result)
   })
-  app.get('/api/runs/:id', req => getRun(db, paramsSchema.parse(req.params).id))
+  function lookup(params: unknown) {
+    const { id } = paramsSchema.parse(params)
+    runs.flush(id)
+    return getRun(db, id)
+  }
+  app.get('/api/runs/:id', req => lookup(req.params))
   app.get('/api/runs/:id/events', (req, reply) => {
-    const run = getRun(db, paramsSchema.parse(req.params).id)
+    const run = lookup(req.params)
     reply.hijack()
     runs.events.connect(run, Number(req.headers['last-event-id'] ?? 0), reply.raw)
   })
-  app.get('/api/projects/:id/runs', req => listRuns(db, getProject(db, paramsSchema.parse(req.params).id).id))
+  app.get('/api/projects/:id/runs', (req, reply) => {
+    const project = getProject(db, paramsSchema.parse(req.params).id)
+    runs.flushProject(project.id)
+    let unreadable = 0
+    const records = listRuns(db, project.id, () => unreadable++)
+    if (unreadable) reply.header('X-Proofkit-Unreadable-Runs', unreadable)
+    return records
+  })
   return runs
 }

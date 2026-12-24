@@ -76,7 +76,7 @@ export function useRunEvents(key: () => unknown) {
       }
       source.onerror = () => {
         if (signal.aborted || !run.value || !isActive(run.value)) return
-        connection.value = '연결이 끊어졌습니다. 다시 연결하는 중입니다.'
+        if (!canRetry.value) connection.value = '연결이 끊어졌습니다. 다시 연결하는 중입니다.'
         if (source.readyState === EventSource.CLOSED) stream = undefined
         canRetry.value = true
         retry ??= setTimeout(sync, 2000)
@@ -84,7 +84,7 @@ export function useRunEvents(key: () => unknown) {
     }
 
     async function sync() {
-      if (signal.aborted) return
+      if (signal.aborted || error.value || (run.value && !isActive(run.value))) return
       if (syncing) {
         again = true
         return
@@ -109,8 +109,13 @@ export function useRunEvents(key: () => unknown) {
         void diagnostics()
       } catch (cause) {
         if (signal.aborted) return
-        if (!run.value) error.value = failure(cause).message
-        else {
+        const problem = failure(cause)
+        if (!run.value || ['RUN_SAVE_PENDING', 'RUN_UNREADABLE', 'NOT_FOUND'].includes(problem.code)) {
+          stream?.close()
+          clearTimeout(retry)
+          again = false
+          error.value = problem.message
+        } else {
           canRetry.value = true
           connection.value = '상태를 불러오지 못했습니다. 다시 시도 중입니다.'
           clearTimeout(retry)
