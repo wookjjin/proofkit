@@ -4,9 +4,13 @@ Proofkit은 브라우저 테스트를 작성하고 Chromium에서 실행하는 �
 
 **수동 시나리오 작성과 실행에는 API 키가 필요 없습니다.** 프로젝트별 실행 이력에서 결과와 증거를 확인하고 HTML·Markdown·JSON 보고서를 내려받을 수 있습니다.
 
+[데모 영상 보기 · 2분 9초, MP4](docs/assets/proofkit-demo.mp4) · [v0.1.0 검증 결과와 제약](docs/RELEASE.md) · [변경 이력](CHANGELOG.md)
+
+![로컬 데모의 실행 이력. 성공 3건과 의도한 실패 2건](docs/assets/run-history.png)
+
 ## 빠른 시작
 
-macOS Apple Silicon에서 Node.js `26.14.0`과 pnpm `12.29.0`으로 검증했습니다. 아래 명령은 저장소 루트에서 실행합니다.
+macOS Apple Silicon에서 Node.js `26.14.0`과 pnpm `12.29.0`으로 검증했습니다. 저장소를 내려받은 뒤 루트에서 `node -v`와 `pnpm -v`로 버전을 확인하세요. pnpm이 없다면 `npm install -g pnpm@12.29.0`으로 설치할 수 있습니다. 첫 설치에는 패키지와 브라우저를 내려받을 인터넷 연결이 필요합니다. 아래 명령은 저장소 루트에서 실행합니다.
 
 ### 1. 의존성과 Chromium 설치
 
@@ -15,9 +19,13 @@ pnpm install --frozen-lockfile
 pnpm --dir apps/server exec playwright install chromium
 ```
 
+설치 시 vue-router의 skills 승인 대기 안내가 표시될 수 있습니다. 데모와 전체 테스트는 해당 항목을 승인하지 않은 상태에서 검증했습니다.
+
 실행 환경만 먼저 확인하려면 `pnpm test:runner`를 실행하세요. 테스트가 임시 저장소와 로컬 데모 서버를 준비하고, 실제 Chromium으로 로그인 성공과 실패 판정을 확인합니다.
 
 ### 2. 데모 앱과 Proofkit 실행
+
+아래 명령은 환경 변수를 직접 전달하므로 `.env` 없이 실행할 수 있습니다. 설정을 유지하려면 [.env.example](.env.example)을 참고해 루트의 `.env`에 두 허용 목록을 설정하고 API 서버를 재시작하세요. 기존 파일을 덮어쓰지 마세요.
 
 터미널 세 개를 열고 각 명령을 실행한 상태로 둡니다. 환경 변수 예시는 zsh와 bash 기준입니다.
 
@@ -90,7 +98,7 @@ pnpm dev
 | [잘못된 비밀번호 안내](examples/demo-app/scenarios/login-invalid.json) | 로그인에 실패하고 예상한 오류 문구가 표시되면 테스트는 성공합니다. |
 | [없는 버튼 클릭](examples/demo-app/scenarios/missing-locator.json) | 클릭 단계에서 시간이 초과되고 마지막 URL 검증은 건너뜁니다. |
 
-실행 결과는 시나리오에 작성한 동작과 검증 범위에만 적용됩니다. 콘솔이나 네트워크 경고만으로 실패를 판정하지 않습니다.
+실행 결과는 시나리오에 작성한 동작과 검증 범위에만 적용됩니다. 콘솔·페이지·네트워크 오류만으로 테스트가 실패하지 않습니다.
 
 ## 실행 중 진행 상황 확인하기
 
@@ -204,6 +212,18 @@ pnpm --dir apps/server exec playwright show-trace "$HOME/Downloads/trace.zip"
 | 증거 목록을 읽을 수 없음 | `evidence.json`이 손상됐거나 실행 ID가 다를 수 있습니다. 원본을 보존하고 해당 실행의 파일을 확인하세요. |
 | 프로젝트 삭제가 거부됨 | 하위 시나리오와 실행 기록을 확인합니다. 기존 기록을 보호하기 위해 연쇄 삭제를 막습니다. |
 
+## 빌드 결과를 로컬에서 확인하기
+
+빠른 시작의 데모와 API 서버를 유지한 채 웹 터미널에서 개발 서버를 종료하고 아래 두 조합 중 하나를 실행합니다.
+
+```sh
+pnpm build:vapor && pnpm preview:vapor
+# 또는
+pnpm build:vdom && pnpm preview:vdom
+```
+
+[로컬 빌드 화면](http://127.0.0.1:4173/projects)에서 기존 프로젝트와 이력을 열 수 있습니다. 두 모드를 동시에 볼 때 두 번째 서버는 `pnpm preview:vdom --port 4174`로 실행하세요. 이 명령은 빌드한 웹을 로컬에서 확인하는 용도입니다. Fastify는 별도로 실행해야 합니다. 포트가 이미 사용 중이면 기존 서버를 확인하거나 다른 미리보기 포트를 지정하세요.
+
 ## 개발과 검증
 
 pnpm 워크스페이스에서 [웹](apps/web)은 Vue 3.6 RC, Vite, Vue Router, Tailwind CSS 4, ofetch를 사용합니다. [서버](apps/server)는 Fastify로 API를 제공하고 OpenAI SDK로 초안을 생성하며 Playwright Test로 실행을 관리합니다. 두 앱이 사용하는 Zod 스키마와 타입은 [공유 계약](packages/contracts/src)에 있습니다.
@@ -211,12 +231,17 @@ pnpm 워크스페이스에서 [웹](apps/web)은 Vue 3.6 RC, Vite, Vue Router, T
 기본 렌더러는 Pure Vapor입니다. 같은 Vue 컴포넌트를 VDOM으로 실행하려면 `pnpm dev:vdom`을 사용하세요. [Playground](http://127.0.0.1:5173/playground)에서 렌더러별 동작을 확인할 수 있습니다.
 
 ```sh
+# 전체 로컬 검증 (실 OpenAI 호출 제외)
+pnpm verify:release
+
+# 개별 실행
 # 타입, 린트, 단위 테스트
 pnpm typecheck
 pnpm lint
 pnpm test
 
 # 실제 Chromium 실행과 예외 처리
+pnpm test:spike
 pnpm test:runner
 
 # 두 렌더러의 컴파일 결과와 개발 서버 검증

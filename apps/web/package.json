@@ -7,6 +7,8 @@
     "dev:vdom": "vite --mode vdom",
     "build:vapor": "vite build --mode vapor",
     "build:vdom": "vite build --mode vdom",
+    "preview:vapor": "vite preview --mode vapor",
+    "preview:vdom": "vite preview --mode vdom",
     "test:smoke": "playwright test renderer.spec.ts",
     "test:smoke:build": "playwright test --config=playwright.preview.ts renderer.spec.ts",
     "typecheck": "vue-tsc --noEmit",

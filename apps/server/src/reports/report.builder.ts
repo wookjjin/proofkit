@@ -21,7 +21,7 @@ export function buildReport(folder: Storage, run: Run, origin: string) {
     step.action === 'fill' || step.action === 'selectOption' ? [step.value] : []), 4000)
   const clean = (text: string) => redact(text).replace(/(?:https?:\/\/|file:\/\/|[a-z]:[\\/]|\/)[^\s]+/gi, '[경로 생략]')
   const data = readEvidence(folder, run)
-  const warnings = ['콘솔과 네트워크 오류만으로 테스트가 실패하지 않습니다.',
+  const warnings = ['콘솔·페이지·네트워크 오류만으로 테스트가 실패하지 않습니다.',
     '증거 링크는 로컬 Proofkit에서 열립니다. 공유 전에 민감정보를 확인하세요.']
   if (data.status === 'unavailable') warnings.push('확인할 수 있는 증거가 없습니다.')
   if (data.status === 'partial') warnings.push('일부 증거가 누락되었거나 수집이 중단되었습니다.')

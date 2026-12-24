@@ -65,6 +65,7 @@ test.each(['json', 'html', 'markdown'])('safe %s export contains only reviewed f
   expect(response.headers['content-disposition']).toContain('attachment')
   expect(response.headers['cache-control']).toBe('no-store')
   expect(response.body).not.toMatch(/private123|private-label|private-option|private-query|Users|\.proofkit/)
+  expect(response.body.match(/콘솔·페이지·네트워크 오류만으로/g)).toHaveLength(1)
   if (format === 'json') expect(reportSchema.parse(response.json()).summary.passed).toBe(3)
   else {
     expect(response.body).not.toContain('<script>')

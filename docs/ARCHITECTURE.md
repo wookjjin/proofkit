@@ -1,186 +1,68 @@
-# Architecture — Proofkit v0.1.0
-Design only; not verified in a running environment as of 2026-12-21.
+# Proofkit v0.1.0 아키텍처
 
-## 1. Technology stack
-| Concern | Choice |
-|---|---|
-| Frontend | Vue 3.6 RC, trial Pure Vapor, VDOM fallback |
-| Build/routing | Vite, @vitejs/plugin-vue, Vue Router, TypeScript |
-| Styling | Tailwind CSS 4, minimal own native UI, Lucide optional |
-| State/HTTP | Composition API + composables, ofetch; Native EventSource for SSE |
-| Backend | Node compatible LTS + Fastify, TypeScript, Pino where useful |
-| Browser | @playwright/test, Chromium, test.step, custom reporter, Trace Viewer |
-| AI | OpenAI Node SDK, Responses API Structured Outputs |
-| Contracts | Zod + inferred TypeScript, pnpm workspace package |
-| Storage | Local JSON and evidence files; no database |
-| Testing | Vitest, Playwright smoke/E2E, vue-tsc, lint |
-| Package manager | pnpm, exact RC-related versions + lockfile |
+로컬 개발자 한 명이 허가받은 앱을 Chromium으로 검증한다. 설치와 실행은 [README](../README.md), 검증 범위는 [릴리스 기록](RELEASE.md)을 참고한다.
 
-Version candidates from earlier planning (not verified against registry or installed together): Vue 3.6.0-rc.20, Vue Router 5.7.6, Vite 8.4.4, @vitejs/plugin-vue 6.0.11, Node 26 LTS. On Day 1 inspect actual available versions, official peer/engine requirements and migration notes; choose mutually compatible exact versions, including Vue compiler/runtime; do not blindly install these candidates. If prerelease needs explicit peer compatibility handling, document it; do not simply suppress warnings. Node 24 LTS may be considered if needed. No claims of latest versions.
-Pinia: not required; only introduce after proven compatibility and actual shared-state need with user approval. No Nuxt/SSR; local SPA.
+## 실행 경계
 
-## 2. Shallow Screaming Architecture (target shape, not mandatory file inventory)
-```text
-proofkit/
-├── AGENTS.md
-├── README.md
-├── apps/
-│   ├── web/
-│   │   ├── index.html
-│   │   ├── vite.config.ts
-│   │   ├── playwright.config.ts
-│   │   └── src/
-│   │       ├── app/
-│   │       │   ├── App.vue
-│   │       │   ├── main.ts
-│   │       │   ├── router.ts
-│   │       │   ├── renderer.vapor.ts
-│   │       │   └── renderer.vdom.ts
-│   │       ├── projects/
-│   │       │   ├── ProjectPage.vue
-│   │       │   ├── ProjectList.vue
-│   │       │   ├── ProjectForm.vue
-│   │       │   └── project.api.ts
-│   │       ├── scenarios/
-│   │       │   ├── ScenarioPage.vue
-│   │       │   ├── ScenarioEditor.vue
-│   │       │   ├── ScenarioStep.vue
-│   │       │   └── scenario.api.ts
-│   │       ├── runs/
-│   │       │   ├── RunPage.vue
-│   │       │   ├── RunProgress.vue
-│   │       │   ├── RunEventLog.vue
-│   │       │   ├── run.api.ts
-│   │       │   └── useRunEvents.ts
-│   │       ├── evidence/
-│   │       │   ├── EvidencePanel.vue
-│   │       │   ├── ScreenshotViewer.vue
-│   │       │   └── evidence.api.ts
-│   │       ├── reports/
-│   │       │   ├── ReportPage.vue
-│   │       │   └── report.api.ts
-│   │       └── shared/
-│   │           ├── BaseButton.vue
-│   │           ├── http.ts
-│   │           └── styles.css
-│   └── server/
-│       └── src/
-│           ├── app.ts
-│           ├── projects/
-│           │   ├── project.routes.ts
-│           │   ├── project.service.ts
-│           │   └── project.storage.ts
-│           ├── scenarios/
-│           │   ├── scenario.routes.ts
-│           │   ├── scenario.service.ts
-│           │   └── scenario.generator.ts
-│           ├── runs/
-│           │   ├── run.routes.ts
-│           │   ├── run.service.ts
-│           │   ├── run.runner.ts
-│           │   ├── run.reporter.ts
-│           │   └── run.events.ts
-│           ├── evidence/
-│           │   ├── evidence.routes.ts
-│           │   └── evidence.service.ts
-│           ├── reports/
-│           │   ├── report.routes.ts
-│           │   └── report.service.ts
-│           └── shared/
-│               ├── storage.ts
-│               ├── process.ts
-│               └── errors.ts
-├── packages/
-│   └── contracts/
-│       └── src/
-│           ├── project.ts
-│           ├── scenario.ts
-│           ├── run.ts
-│           ├── evidence.ts
-│           └── index.ts
-├── examples/
-│   └── demo-app/
-├── docs/
-├── prompts/
-├── .env.example
-├── .gitignore
-├── pnpm-workspace.yaml
-├── package.json
-└── pnpm-lock.yaml
-```
-Only create files needed by the current task. Co-locate relevant tests using suffixes or a shallow test directory when tooling requires it; no deep trees by role. Shared contracts are authoritative; local UI types may remain domain-local. AI generation belongs to scenarios; Playwright and reporting events belong to runs; no top-level technical layers.
-
-## 3. Renderer fallback — one source, two builds
-Use conventional SFC `<script setup lang="ts">` throughout the app (including trivial templates if needed for global compilation). No embedded vapor markers. Build-time switch, not a browser runtime toggle.
-
-Planned mechanism (validate Day 1):
-- Vite mode/scripts `dev:vapor`, `dev:vdom`, `build:vapor`, `build:vdom`; use cross-platform `vite --mode vapor|vdom` or equivalent, also accept an explicitly validated PROOFKIT_RENDER_MODE env override if useful. No silent acceptance of invalid mode. Default trial Vapor until gate; default VDOM if gate fails. Use distinct outDir (e.g. dist/vapor and dist/vdom) so builds cannot overwrite one another.
-- @vitejs/plugin-vue `features.vapor` should force ordinary script-setup SFCs to Vapor when enabled (API candidate; confirm against installed types/docs).
-- Vite alias `@proofkit/renderer` → absolute path to app/renderer.vapor.ts or renderer.vdom.ts. Resolve `@` separately to src if used. An ambient module declaration for common mountApp signature can support typecheck; verify both implementation files. Main entry must be index.html → src/app/main.ts; no renderer importing the other.
-- main.ts only imports mountApp from alias, then calls it; both implementations have same public signature. Each registers its compatible RouterLink and RouterView, uses the same route definitions and mounts App.
-- Vapor: createVaporApp, candidate imports from vue-router/experimental/vapor. VDOM: createApp, normal vue-router components. Confirm actual plugin install behavior, registration order (router may register VDOM components), and route navigation before freezing implementation. No experimental route resolver unless necessary and agreed.
-- No vaporInteropPlugin in pure baseline; mixing VDOM defeats pure comparison. Do not import VDOM-only components into shared SFCs.
-- Both share Composables, templates, data, contract/API, route config and styles. DOM refs supported only when proven; avoid component public instance internals, Options API, getCurrentInstance, globalProperties, v-memo, JSX, unverified custom directives. Test event delegation/stopPropagation and slot/emit behavior.
-- Smoke tests identical across modes, with Playwright projects and distinct webServer base URLs/ports or serial restarts. Explicitly match each test to its actual renderer and show mode marker. Do not just run the same cached Vite process twice. Build artifacts inspect for expected compiler path/runtime; functional build alone does not prove Pure Vapor.
-
-Reference entry points to check during implementation (not a new compatibility verification): https://github.com/vuejs/core/releases , https://github.com/vitejs/vite-plugin-vue , https://router.vuejs.org/ , https://vuejs.org/about/releases.html .
-
-### Fallback levels
-1. If Vapor-specific failure exceeds Day 1 timebox or a critical feature breaks, stop debugging framework internals; run VDOM using the same Vue RC/compiler and shared code. Set default dev/build to VDOM; document reasons, preserve experiment if safe. Continue MVP.
-2. If VDOM fails because of RC/tooling itself, switch to a verified compatible stable Vue + router/plugin combination. Remove or isolate unsupported experimental renderer imports/config so typecheck succeeds without Vapor packages. Keep app/domain code; retain experiment in Git rather than require broken builds. Record versions and new verification matrix.
-3. If stable VDOM also fails, report foundation blocker and resolve before advancing. Do not label an untested fallback working.
-
-## 4. System and runtime
 ```mermaid
 flowchart LR
-  UI["Vue Dashboard"] -->|REST| API["Fastify"]
-  API --> GEN["Scenario Generator"]
-  GEN --> LLM["OpenAI"]
-  API --> COORD["Run Coordinator"]
-  COORD -->|spawn fixed runner| RUN["Playwright Test + Chromium"]
-  RUN --> APP["Authorized Target App"]
-  RUN -->|custom reporter NDJSON| COORD
-  RUN --> STORE["Local Evidence Files"]
-  COORD --> STORE
+  UI["Vue · Vapor / VDOM"] -->|REST via Vite| API["Fastify"]
+  API -->|초안 요청| GEN["시나리오 생성"]
+  GEN -->|설정 시| AI["OpenAI Responses API"]
+  GEN -->|JSON 검증| REVIEW["편집 · 검토 · 저장"]
+  REVIEW --> UI
+  API -->|명시적 실행| COORD["실행 관리"]
+  COORD -->|고정된 테스트 파일| RUN["Playwright Test · Chromium"]
+  RUN --> APP["허가된 대상"]
+  RUN -->|NDJSON| COORD
   COORD -->|SSE| UI
-  API --> STORE
+  RUN -->|증거| FILES[".proofkit"]
+  COORD -->|사본 · 상태| FILES
+  API -->|프로젝트 · 시나리오| FILES
+  FILES --> REPORT["보고서 모델"]
+  REPORT -->|HTML · Markdown · JSON| API
 ```
-- Server validates scenario, snapshots it, assigns run ID and saves queued state. Spawn fixed trusted runner with argument array (shell:false), never interpolate user into commands/test source. Static test file reads validated snapshot from server-created path; uses test.step for each action and stable step ID; map reporter events without counting internal Playwright steps. Assertion engine is deterministic; no LLM in execution.
-- Runner handles isolated browser context, finite timeouts, logs/screenshots and retain-on-failure trace; exits cleanly. Coordinator captures stderr, partial/error output, enforces deadline and cleanup. NDJSON line buffering handles partial stdout chunks, non-event logs, invalid events. Persist terminal outcome even if reporter or process crashes.
-- Run events envelope: { type, runId, seq, timestamp, stepId?, payload }. Types: run.started, step.started, step.passed, step.failed, evidence.saved, run.completed; terminal payload status + optional failureKind. Canonical run snapshots include skipped steps and sync after stream loss. SSE id=seq, event=type, data=JSON, heartbeat comments; event buffer bounded, Last-Event-ID replay when available, otherwise refetch snapshot. Close stream on terminal; clean listeners. Browser disconnect never cancels run.
-- SPA via Vite dev proxy or same-origin local static serving/API proxy. Bind to loopback, validate host/origin, limit CORS, mutations and request sizes. No user-provided shell commands.
 
-## 5. Data / contracts
-Use shared Zod discriminated unions for action and locator, runtime validation at API/runner boundaries.
-- Project: id, name, description?, baseUrl, allowedOrigins[], timeoutMs, viewport{width,height}, createdAt, updatedAt.
-- Scenario: id, projectId, title, description, requirements?, steps[], revision, createdAt, updatedAt. Stable step IDs; at least one assertion for run.
-- Run: id, projectId, scenarioId, scenarioRevision, immutable scenario snapshot reference, status queued|running|passed|failed|cancelled, failureKind? assertion|infrastructure|interrupted, startedAt/completedAt nullable, durationMs, stepResults[{stepId,status,durationMs?,error?}], artifact metadata. Step statuses pending|running|passed|failed|skipped.
-- Evidence: id, runId, stepId?, type screenshot|trace|console|network|report, fileName (server-assigned), mimeType, createdAt. Public API returns evidence ID and safe link, no uncontrolled local path.
-- Local storage (default .proofkit via server config):
+## 저장소와 의존성
+
+- `apps/web/src`와 `apps/server/src`에서 projects, scenarios, runs, evidence, reports가 각 업무의 UI와 서버 동작을 소유한다. 웹의 app은 라우팅과 부트스트랩, 서버의 app.ts와 main.ts는 조립과 실행을 담당한다. shared에는 공용 기반 코드만 둔다.
+- `packages/contracts/src`에서 Zod 4.6.7로 입력, 단계, 실행, 이벤트, 증거와 보고서의 런타임 스키마 및 추론 타입을 공유한다. `examples/demo-app`에는 로컬 대상과 테스트용 JSON 예제가 있다.
+- 검증 환경은 Node.js 26.14.0, pnpm 12.29.0, TypeScript 6.0.3이다. 의존성은 각 package.json과 pnpm-lock.yaml을 기준으로 재현한다.
+- 프런트엔드는 Vue와 @vue/compiler-sfc 3.6.0-rc.20, Vue Router 5.7.6, Vite 8.4.4, @vitejs/plugin-vue 6.1.2, Tailwind CSS 4.3.5, ofetch 1.5.1을 사용한다.
+- 백엔드는 Fastify 5.12.10, @playwright/test 1.66.1, OpenAI SDK 7.80.0을 사용한다. Node로 TypeScript 진입점을 실행한다.
+
+## 렌더러 전환
+
+모든 SFC는 일반 script setup을 사용한다. [Vite 설정](../apps/web/vite.config.ts)이 모드에 맞춰 features.vapor와 @proofkit/renderer 별칭을 함께 바꾼다. app/renderer.vapor.ts는 createVaporApp과 vue-router/experimental/vapor를, app/renderer.vdom.ts는 일반 Vue와 라우터를 사용한다. 결과물은 apps/web/dist/vapor와 dist/vdom으로 분리한다. 두 모드 모두 루프백의 Vite 개발 서버 또는 미리보기 서버에서 /api를 Fastify로 프록시한다.
+
+1. Vapor에만 문제가 있으면 동일 RC의 VDOM으로 전환한다. 기본값을 바꾸면 이유와 검증 결과를 기록한다.
+2. RC 자체가 실패하면 안정판 Vue와 호환되는 컴파일러, 라우터, 플러그인을 함께 선정한다. 실험용 import와 설정을 격리하고 VDOM 타입 검사, 빌드, Smoke 및 E2E를 다시 수행한다. 이 안정판 조합은 아직 검증하지 않았다.
+
+## 시나리오와 실행
+
+1. 수동 편집은 API 키 없이 동작한다. AI 요청 시 서버는 요구사항과 허용된 메타데이터를 Structured Outputs로 보내고 반환된 JSON의 구조와 의미를 검증한다. 모델은 DOM을 볼 수 없다. 초안은 사용자가 검토하고 저장하며 실행은 별도 동작이다.
+2. 실행 요청은 If-Match로 검토한 버전을 전달한다. 서버는 허용된 대상과 명시적 검증 단계를 확인하고 실행 ID, 프로젝트와 시나리오의 사본, queued 상태를 저장한다. 동시에 한 건만 처리한다.
+3. [Runner](../apps/server/src/runs/run.runner.ts)는 고정된 Playwright Test를 자식 프로세스로 실행한다. 새 브라우저 컨텍스트에서 허용한 8개 동작만 처리한다. 콘솔·페이지·네트워크 진단 자체는 실패 조건이 아니다.
+4. Reporter가 표준 출력에 단계 이벤트를 NDJSON으로 쓴다. 서버가 순번을 부여하고 EventSource에 실행·단계·증거·종료 이벤트를 보낸다. 최근 256개 이벤트로 재생할 수 없으면 sync를 통해 REST 사본을 다시 읽는다. 브라우저 연결이 끊겨도 실행은 계속된다.
+5. 최종 기록 쓰기가 실패하면 100ms와 300ms 뒤 재시도한다. 계속 실패하면 메모리에 결과를 보관하고 새 실행을 보류한다. 재시작 시 디스크의 미완료 실행은 중단으로 처리한다. 재실행은 별도 ID를 사용한다.
+
+## 저장과 공유
+
 ```text
-.proofkit/
-  projects/
-    <project-id>/
-      project.json
-      scenarios/
-        <scenario-id>.json
-      runs/
-        <run-id>/
-          scenario.snapshot.json
-          run.json
-          console.json
-          network.json
-          screenshots/
-          trace.zip
-          report.html
-          report.md
-          report.json
+.proofkit/projects/<project-id>/
+├── project.json
+├── scenarios/<scenario-id>.json
+└── runs/<run-id>/
+    ├── scenario.snapshot.json
+    ├── run.json
+    ├── evidence.json
+    ├── console.json
+    ├── page-errors.json
+    ├── network.json
+    ├── screenshots/       # success.png 또는 failure.png
+    └── trace.zip          # 실패 시 수집에 성공한 경우
 ```
-Single writer per run, atomic JSON writes via same-dir temp+rename, safe generated IDs, no path traversal, check file resolution within root, size/log bounds; do not delete active run data. Restart reconciles interrupted runs. Keep artifacts ignored by Git.
 
-## 6. Security and limitations
-- Local trusted developer tool only. Run exclusively on targets user controls/has permission to test. Restrict page navigation and redirects to approved HTTP(S) origins; use browser request interception to enforce allowed destinations (consider dependencies/CORS/service workers, block unapproved redirects/popups, disable service workers if required). Avoid accepting arbitrary server-side fetch/URL; check IP/origin policy, including reachability checks. Local access is intentional, not a general SSRF-safe sandbox. External production/hosted use requires stronger network/process isolation and auth; this MVP is not that.
-- Never accept file/javascript/data URL navigation, arbitrary script/eval/import/upload/download or cookie extraction. Don't send secrets in prompts. Key only server env. Log redaction, escaped HTML/Markdown control text; best effort only for trace/screenshot, never publish real credentials.
-- Deterministic PASS covers assertions, not code security or all flows. AI output is untrusted schema-valid data, not proof.
+서버는 JSON을 같은 디렉터리의 임시 파일에서 이름을 바꿔 저장한다. 증거 조회는 실행과 증거 ID로 제한한다. 보고서는 종료된 실행 사본을 대조하고 요청 시점에 생성한다. 보고서 파일은 서버에 저장하지 않는다. 증거 링크는 원래 웹 주소의 실행 화면으로 돌아간다.
 
-See SPEC.md for endpoints, priorities and acceptance.
+연결 확인과 브라우저 실행의 허용 목록은 분리한다. 루프백 서버는 Host와 Origin을 확인한다. 테스트 계정만 사용하고 외부에 서버를 공개하지 않는다. 시나리오와 실행 사본은 평문이며 PNG와 Trace에는 화면이나 요청 정보가 남을 수 있다. 공유 전 직접 확인한다.

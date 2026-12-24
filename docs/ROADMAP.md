@@ -1,6 +1,6 @@
 # 11-day roadmap (KST)
 
-2026-12-24 through 2027-01-03 inclusive. Day 1 is foundation/gate; Day 2–8 core, Day 9 buffer, Day 10 integration, Day 11 release. Days 1–10 implemented as of 2026-12-24 KST. Live OpenAI validation remains blocked by missing configuration. Keep to P0, one vertical slice, timebox UI polish. Earlier draft placed AI before runner; this plan moves a minimal runner spike early and full runner before AI so manual verification does not depend on the model.
+2026-12-24 through 2027-01-03 inclusive. Day 1 is foundation/gate; Day 2–8 core, Day 9 buffer, Day 10 integration, Day 11 release. Days 1–11 implemented, [local release candidate](RELEASE.md) conditionally ready as of 2026-12-24 KST. Live OpenAI validation remains blocked by missing configuration. Keep to P0, one vertical slice, timebox UI polish. Earlier draft placed AI before runner; this plan moves a minimal runner spike early and full runner before AI so manual verification does not depend on the model.
 
 | Day / date | Focus and tasks | Completion criterion |
 |---|---|---|
@@ -41,6 +41,6 @@
 - [x] ID-based evidence retrieval
 - [x] Day 10 JSON/HTML/Markdown exports and integrated demo
 - [x] Typecheck/lint/unit/E2E/build with real results; recorded renderer gate
-- [ ] README and local setup, demo, known limitations and release notes
+- [x] README and local setup, demo, known limitations and release notes
 
 Future: v0.2 AI failure analysis; v0.3 MCP tools; v1 CI/PR integration. Not commitments for this holiday.

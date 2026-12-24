@@ -87,7 +87,7 @@ function time(ms?: number | null) {
         <span>{{ time(step.durationMs) }}</span>
       </li>
     </ol>
-    <p class="run-note">검증 단계가 모두 통과해야 성공으로 판정합니다. 콘솔이나 네트워크 경고만으로 실패하지 않습니다.</p>
+    <p class="run-note">검증 단계가 모두 통과해야 성공으로 판정합니다. 콘솔·페이지·네트워크 오류만으로 테스트가 실패하지 않습니다.</p>
     <EvidencePanel v-if="!isActive(run)" :run-id="run.id" :steps="run.stepResults" />
   </template>
 </template>

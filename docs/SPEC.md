@@ -1,6 +1,6 @@
 # Proofkit v0.1.0 — MVP Specification
 
-Status: agreed design consolidated 2026-12-21; implementation/validation NOT STARTED.
+This document defines the MVP acceptance criteria. See [release verification](RELEASE.md) for actual results and remaining limitations.
 
 ## Product
 Target users: developers, especially frontend developers using AI coding agents. Problem: manually checking browser functionality after generated code changes is repetitive and often lacks reproducible evidence.
@@ -72,8 +72,8 @@ Example draft (illustrative, IDs assigned/validated by server; disposable demo v
 - Include project, run ID, scenario revision/title, requirement notes (if supplied), execution time, step count including skipped, PASS/FAIL, diagnostics, timings, failure screenshot and Trace links when available. Indicate missing evidence.
 - Optional project overview can aggregate runs, but no suite-level pass-rate claim. Negative login test is PASS if expected error assertion passes.
 
-## REST API (planned contract; exact wire schema to be implemented and tested)
-All under /api, JSON unless SSE or artifact/export. Validate request params and bodies; consistent errors e.g. { code, message, details? }.
+## REST API
+Use /health directly on Fastify. Prefix every other path with /api. Responses are JSON except SSE, file downloads and empty responses. Validate request params and bodies; consistent errors e.g. { code, message, details? }.
 
 | Method / path | Purpose |
 |---|---|
@@ -82,9 +82,10 @@ All under /api, JSON unless SSE or artifact/export. Validate request params and 
 | GET, PATCH, DELETE /projects/:id | Detail/update/delete |
 | POST /projects/:id/check | Authorized reachability |
 | GET, POST /projects/:id/scenarios | List/create manual or reviewed draft |
-| POST /projects/:id/scenarios/generate | Return AI drafts (requirements + locator hints optional) |
+| GET /scenarios/generation-status | Server configuration status |
+| POST /projects/:id/scenarios/generate | Return a draft from requirements and optional locator hints |
 | GET, PATCH, DELETE /scenarios/:id | Detail/update/delete |
-| POST /scenarios/:id/runs | Explicit execution / rerun |
+| POST /scenarios/:id/runs | Explicit execution / rerun with a quoted If-Match revision and no body |
 | GET /projects/:id/runs | History |
 | GET /runs/:id | Current and terminal snapshot |
 | GET /runs/:id/events | SSE stream |

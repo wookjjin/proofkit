@@ -1,6 +1,6 @@
 # Development progress
 
-Last updated 2026-12-24 KST. Day 10 (scheduled 2027-01-02) implemented. Day 6 live OpenAI validation remains blocked by missing configuration.
+Last updated 2026-12-24 KST. Day 11 (scheduled 2027-01-03) local release candidate conditionally ready. Day 6 live OpenAI validation remains blocked by missing configuration.
 Pure Vapor trial adopted. VDOM on the same RC verified.
 
 ## Completed (planning only)
@@ -292,3 +292,13 @@ Day 9는 휴식 및 미완료 P0 점검 일정이다. 실행 이력과 상세 �
 - ui-ux-pro-max의 반응형 표 지침을 적용했다. hallmark 렌더 검사 10개 캡처에서 FAIL·REFLEX·WARN 0건, impeccable detect 결과 0건. HTML 보고서의 375px 화면과 인쇄 에뮬레이션에서 가로 넘침이 없었다.
 - API 키와 모델 설정이 없어 OpenAI 실호출은 미검증이다. AI 흐름은 SDK 모의 응답으로 검증했다.
 - 다음 Day 11에는 로컬 설치와 데모 절차를 재점검하고 알려진 제약과 릴리스 노트를 정리한다. 태그와 배포는 별도 승인 후 진행한다.
+
+## Day 11 — v0.1.0 로컬 릴리스 후보 (2026-12-24 KST)
+
+- **조건부 릴리스 가능**. 검증한 로컬 사용 범위에서 미해결 차단 결함은 발견하지 못했다. [릴리스 기록](RELEASE.md)에 재현 환경, 제약과 남은 확인 절차를 정리했다.
+- 첫 시도는 샌드박스 DNS 오류로 중단했다. 네트워크 허용 후 빈 저장소에 pnpm install --frozen-lockfile로 277개를 새로 받고 별도 경로에 Chromium을 설치했다. 잠금 파일 변경 없이 두 번째 복사본에서 오프라인 설치도 통과했다.
+- preview:vapor, preview:vdom, verify:release를 추가했다. 실행 화면과 세 보고서에 페이지 오류의 판정 기준을 명시하고 중복 안내 회귀 검사를 추가했다. D044–D046 참고.
+- 최종 pnpm verify:release 종료 코드 0. typecheck, lint, verify:renderers, build:vapor, build:vdom 통과. test 41건, test:spike 1건, test:runner 2건, test:smoke와 test:smoke:build 각각 2건, test:e2e와 test:e2e:build 각각 24건으로 총 96건 통과.
+- README의 수동 작성부터 실제 Chromium 실행, 실패 Trace 열람, 재실행과 다운로드를 검증했다. 서버 재시작 후 두 빌드에서 5건의 이력을 확인했다. [한국어 자막 데모](assets/proofkit-demo.mp4)는 영상 전체 디코딩 검사를 통과했다.
+- ui-ux-pro-max 지침에 따라 반응형과 키보드 접근성을 검토했다. 72개 조합에서 가로 넘침이 없었다. hallmark는 공용 스타일을 포함해 5개 SFC와 두 URL의 캡처 10개를 검사했고 FAIL·REFLEX·WARN 모두 0건이었다. impeccable detect --json --changed 결과는 빈 배열이었다.
+- pnpm test:ai:live는 키와 모델이 없어 SKIP(종료 코드 2). 두 빌드에서 수동 전환과 모의 응답 흐름을 검증했다. 다음 확인 항목은 실제 모델 응답과 검토 후 실행이다. 커밋·태그·게시 작업은 진행하지 않았다.
