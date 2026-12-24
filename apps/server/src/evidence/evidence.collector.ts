@@ -10,7 +10,7 @@ const now = () => new Date().toISOString()
 type Log = z.infer<typeof consoleEventSchema> | z.infer<typeof networkEventSchema>
 type Channel = 'console' | 'pageerror' | 'network'
 
-export async function collect(page: Page, db: Storage, runId: string, steps: StepInput[]) {
+export async function collect(page: Page, db: Storage, runId: string, steps: StepInput[], onSaved?: () => void) {
   const data = emptyEvidence(runId)
   const values = steps.flatMap(s => s.action === 'fill' || s.action === 'selectOption' ? [s.value] : [])
   const logs: Record<Channel, Log[]> = { console: [], pageerror: [], network: [] }
@@ -39,7 +39,10 @@ export async function collect(page: Page, db: Storage, runId: string, steps: Ste
       } catch { issue(channel + ' 기록을 저장하지 못했습니다.') }
     }
     if (final) data.status = data.issues.length ? 'partial' : 'complete'
-    try { db.write(data, 'evidence.json') } catch { issue('증거 목록 저장에 실패했습니다.') }
+    try {
+      db.write(data, 'evidence.json')
+      onSaved?.()
+    } catch { issue('증거 목록 저장에 실패했습니다.') }
   }
   function add(channel: Channel, entry: Log) {
     if (logs[channel].length >= 200) {

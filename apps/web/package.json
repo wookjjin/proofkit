@@ -10,8 +10,8 @@
     "test:smoke": "playwright test renderer.spec.ts",
     "test:smoke:build": "playwright test --config=playwright.preview.ts renderer.spec.ts",
     "typecheck": "vue-tsc --noEmit",
-    "test:e2e": "playwright test --workers=1 projects.spec.ts scenarios.spec.ts runs.spec.ts scenario-generation.spec.ts run-evidence.spec.ts",
-    "test:e2e:build": "playwright test --config=playwright.preview.ts --workers=1 projects.spec.ts scenarios.spec.ts runs.spec.ts scenario-generation.spec.ts run-evidence.spec.ts"
+    "test:e2e": "playwright test --workers=1 projects.spec.ts scenarios.spec.ts runs.spec.ts scenario-generation.spec.ts run-evidence.spec.ts run-events.spec.ts",
+    "test:e2e:build": "playwright test --config=playwright.preview.ts --workers=1 projects.spec.ts scenarios.spec.ts runs.spec.ts scenario-generation.spec.ts run-evidence.spec.ts run-events.spec.ts"
   },
   "dependencies": {
     "@proofkit/contracts": "workspace:*",

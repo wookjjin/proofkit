@@ -1,18 +1,16 @@
 <script setup lang="ts">
 import EvidencePanel from '../evidence/EvidencePanel.vue'
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { idSchema, isActive, runMessages, type Run } from '@proofkit/contracts'
+import { isActive, runMessages } from '@proofkit/contracts'
 import { actions } from '../scenarios/scenario.editor'
-import { failure } from '../shared/http'
+import RunProgress from './RunProgress.vue'
 import LoadState from '../shared/LoadState.vue'
 import RunButton from './RunButton.vue'
-import { getRun } from './run.api'
+import { useRunEvents } from './useRunEvents'
 
 const route = useRoute()
-const run = ref<Run>()
-const error = ref('')
-const attempt = ref(0)
+const { run, error, attempt, canRetry, connection, evidence } = useRunEvents(() => route.params.runId)
 const labels = {
   queued: '준비 중', running: '실행 중', passed: '성공', failed: '실패', cancelled: '취소됨',
   pending: '대기', skipped: '건너뜀',
@@ -23,32 +21,6 @@ const failed = computed(() => run.value?.stepResults.findIndex(step => step.stat
 function time(ms?: number | null) {
   return ms == null ? '—' : ms.toLocaleString('ko-KR') + ' ms'
 }
-watch(() => [route.params.runId, attempt.value], ([key], _, cleanup) => {
-  run.value = undefined
-  error.value = ''
-  const id = idSchema.safeParse(key)
-  if (!id.success) {
-    error.value = '실행 주소를 확인해 주세요.'
-    return
-  }
-  const controller = new AbortController()
-  let timer: ReturnType<typeof setTimeout>
-  cleanup(() => {
-    controller.abort()
-    clearTimeout(timer)
-  })
-  async function poll(id: string) {
-    try {
-      const next = await getRun(id, controller.signal)
-      if (controller.signal.aborted) return
-      run.value = next
-      if (isActive(next)) timer = setTimeout(() => poll(id), 1000)
-    } catch (cause) {
-      if (!controller.signal.aborted) error.value = failure(cause).message
-    }
-  }
-  void poll(id.data)
-}, { immediate: true })
 </script>
 <template>
   <LoadState v-if="error || !run" :message="error" @retry="attempt++" />
@@ -65,7 +37,8 @@ watch(() => [route.params.runId, attempt.value], ([key], _, cleanup) => {
       <h2 role="status" aria-atomic="true" :data-state="run.status">실행 결과 / {{ labels[run.status] }}</h2>
       <p>버전 {{ run.scenarioRevision }} / Chromium <time :datetime="run.startedAt ?? run.createdAt">{{ new Date(run.startedAt ?? run.createdAt).toLocaleString('ko-KR') }}</time></p>
       <p v-if="run.durationMs != null">전체 소요 시간 {{ time(run.durationMs) }}</p>
-      <p v-if="isActive(run)">실행이 끝나면 단계별 결과가 표시됩니다. 이 화면을 닫아도 실행은 계속됩니다.</p>
+      <RunProgress v-if="isActive(run)" :run="run" :connection="connection" :evidence="evidence" />
+      <button v-if="isActive(run) && canRetry" @click="attempt++">상태 다시 불러오기</button>
       <p v-if="run.failureKind && run.error" class="failure">
         <strong>{{ failed >= 0 ? (failed + 1) + '단계 ' : '' }}{{ kinds[run.failureKind] }}</strong>
         {{ runMessages[run.error] }}
@@ -73,7 +46,7 @@ watch(() => [route.params.runId, attempt.value], ([key], _, cleanup) => {
     </section>
     <h2>테스트 단계 {{ run.stepResults.length }}개</h2>
     <ol class="sheet run-steps">
-      <li v-for="(step, i) in run.stepResults" :key="step.stepId">
+      <li v-for="(step, i) in run.stepResults" :key="step.stepId" :aria-current="step.status === 'running' ? 'step' : undefined">
         <span>{{ i + 1 }}</span>
         <strong>{{ actions[step.action] }}</strong>
         <span :data-state="step.status">{{ labels[step.status] }}</span>

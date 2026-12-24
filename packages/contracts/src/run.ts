@@ -35,6 +35,7 @@ export type StepResult = z.infer<typeof stepResultSchema>
 export const acceptedSchema = z.strictObject({ id: idSchema, status: z.literal('queued') })
 export const runSchema = z.strictObject({
   id: idSchema, projectId: idSchema, scenarioId: idSchema, scenarioTitle: title,
+  seq: z.int().nonnegative().optional(),
   scenarioRevision: z.int().positive(),
   status: z.enum(['queued', 'running', 'passed', 'failed', 'cancelled']),
   createdAt: z.iso.datetime(), startedAt: z.iso.datetime().nullable(),

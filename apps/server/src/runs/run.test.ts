@@ -74,3 +74,22 @@ test('launcher error releases the single execution slot and persists failure', a
     expect(getRun(db, result.id)).toMatchObject({ status: 'failed', failureKind: 'infrastructure', error: 'RUNNER_ERROR' })
   }
 })
+
+test('duplicate, out-of-order and unrelated steps cannot advance the snapshot', async () => {
+  const db = storage(root)
+  const runs = coordinator(db, [origin], async (run, _dir, _deadline, _signal, receive) => {
+    const [a, b] = run.stepResults
+    receive!({ type: 'step.started', stepId: b.stepId })
+    receive!({ type: 'step.started', stepId: a.stepId })
+    receive!({ type: 'step.started', stepId: a.stepId })
+    receive!({ type: 'step.passed', stepId: a.stepId, durationMs: 8 })
+    receive!({ type: 'step.passed', stepId: a.stepId, durationMs: 80 })
+    const disk = getRun(db, run.id)
+    expect(disk.seq).toBe(3)
+    expect(disk.stepResults.map(s => s.status)).toEqual(['passed', 'pending'])
+    return 'INTERRUPTED'
+  })
+  const { id } = runs.submit(snapshot.scenario.id, '"1"')
+  await runs.close()
+  expect(getRun(db, id)).toMatchObject({ seq: 4, failureKind: 'interrupted' })
+})

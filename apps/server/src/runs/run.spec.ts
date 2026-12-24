@@ -43,7 +43,8 @@ test('execute reviewed snapshot', async ({ page }) => {
   const blocked = await guard(page, project.allowedOrigins)
   const results: StepResult[] = scenario.steps.map(s => ({ stepId: s.id, action: s.action, status: 'pending' }))
   const record = () => db.write(results, 'steps.json')
-  const evidence = await collect(page, db, basename(process.env.PROOFKIT_RUN_DIR!), scenario.steps)
+  const evidence = await collect(page, db, basename(process.env.PROOFKIT_RUN_DIR!), scenario.steps,
+    () => process.stdout.write('proofkit:checkpoint\n'))
   let passed = false
   try {
     for (const [index, step] of scenario.steps.entries()) {
@@ -54,14 +55,19 @@ test('execute reviewed snapshot', async ({ page }) => {
       const start = performance.now()
       try {
         await test.step(step.id, async () => {
-          await perform(page, project, step)
-          if (blocked()) throw new Error('Blocked')
+          try {
+            await perform(page, project, step)
+            if (blocked()) throw new Error('Blocked')
+          } catch (error) {
+            result.error = blocked() ? 'BLOCKED' : classify(step, error)
+            throw new Error(result.error)
+          }
         })
         result.status = 'passed'
       } catch (error) {
         if (page.isClosed() || !page.context().browser()?.isConnected()) throw new Error('Browser closed')
         result.status = 'failed'
-        result.error = blocked() ? 'BLOCKED' : classify(step, error)
+        result.error ??= classify(step, error)
         for (const rest of results.slice(index + 1)) rest.status = 'skipped'
         throw new Error(result.error)
       } finally {

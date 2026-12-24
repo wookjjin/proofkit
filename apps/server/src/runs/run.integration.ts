@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { evidenceSchema, type EvidenceType, acceptedSchema, isActive, runSchema, scenarioSchema, type Scenario } from '@proofkit/contracts'
+import { runEventSchema, evidenceSchema, type EvidenceType, acceptedSchema, isActive, runSchema, scenarioSchema, type Scenario } from '@proofkit/contracts'
 import { createServer } from '../app.ts'
 import { demoServer } from '../../../../examples/demo-app/server.ts'
 
@@ -83,6 +83,23 @@ test('real Chromium runner via the API', { timeout: 120000 }, async t => {
   const first = await wait(id)
   assert.equal(first.status, 'passed', JSON.stringify(first))
   assert(first.stepResults.every(s => s.status === 'passed'))
+  const stream = async (cursor: number) => {
+    const response = await app.inject({ method: 'GET', url: '/api/runs/' + id + '/events',
+      headers: { 'last-event-id': String(cursor) } })
+    assert.match(String(response.headers['content-type']), /text\/event-stream/)
+    assert(!response.body.includes('demo-only'))
+    return response.body
+  }
+  const messages = (await stream(0)).split('\n').filter(line => line.startsWith('data: '))
+    .map(line => runEventSchema.parse(JSON.parse(line.slice(6))))
+  assert.equal(messages.length, first.seq)
+  assert.deepEqual(messages.map(event => event.seq), messages.map((_, index) => index + 1))
+  assert.equal(messages.filter(event => event.type === 'step.passed').length, first.stepResults.length)
+  assert.equal(messages.at(-1)?.type, 'run.completed')
+  assert(messages.some(event => event.type === 'evidence.saved' && event.payload.type === 'screenshot'))
+  const suffix = await stream(messages.length - 1)
+  assert.equal(suffix.match(/event: /g)?.length, 1)
+  assert.match(suffix, /event: run.completed/)
   const original = await evidence(id)
   assert.equal(original.status, 'complete', JSON.stringify(original))
   assert(!original.artifacts.some(a => a.type === 'trace'))
@@ -146,6 +163,7 @@ test('real Chromium runner via the API', { timeout: 120000 }, async t => {
   await app.close()
   app = createServer(root, [], [])
   assert.deepEqual(await get(id), first)
+  assert.match(await stream(1), /event: sync/)
   assert.deepEqual(await evidence(id), original)
   assert.deepEqual(await artifact(id, 'screenshot'), png)
   assert.deepEqual(await evidence(missing.id), failure)

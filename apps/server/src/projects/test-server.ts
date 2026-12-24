@@ -9,6 +9,22 @@ const port = Number(process.argv[2])
 const root = await mkdtemp(join(tmpdir(), 'proofkit-web-'))
 const site = demoServer().listen(port + 100, '127.0.0.1')
 const app = createServer(root, ['http://127.0.0.1:' + port], ['http://127.0.0.1:' + (port + 100)], demoGenerator())
+// Test-only fault injection: drop the actual SSE socket without stopping the runner.
+const streams = new Map<string, import('node:net').Socket>()
+app.addHook('onRequest', async req => {
+  if (!req.url.endsWith('/events')) return
+  const socket = req.raw.socket
+  streams.set(req.url, socket)
+  socket.once('close', () => {
+    if (streams.get(req.url) === socket) streams.delete(req.url)
+  })
+})
+app.post<{ Params: { id: string } }>('/api/test/disconnect/:id', req => {
+  const socket = streams.get('/api/runs/' + req.params.id + '/events')
+  socket?.destroy()
+  return { disconnected: Boolean(socket) }
+})
+
 async function close() {
   await app.close()
   site.close()

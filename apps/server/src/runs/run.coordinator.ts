@@ -1,6 +1,8 @@
-import { isActive, runSnapshotSchema, type Run } from '@proofkit/contracts'
+import { isActive, runSnapshotSchema, runEventSchema, type ReporterMessage, type Run, type RunEvent } from '@proofkit/contracts'
 import { Problem } from '../shared/errors.ts'
-import type { Storage } from '../shared/storage.ts'
+import { readEvidence } from '../evidence/evidence.storage.ts'
+import { runEvents } from './run.events.ts'
+import { storage, type Storage } from '../shared/storage.ts'
 import { getProject } from '../projects/project.storage.ts'
 import { findScenario } from '../scenarios/scenario.storage.ts'
 import { supported } from './run.locator.ts'
@@ -8,16 +10,50 @@ import { execute } from './run.runner.ts'
 import { finish, queue, runDirectory, storeRun } from './run.storage.ts'
 
 export function coordinator(db: Storage, approved: string[], launch = execute) {
+  const events = runEvents()
   let active: Run | undefined
   let controller: AbortController | undefined
   let task: Promise<void> | undefined
 
   async function start(run: Run, deadline: number, signal: AbortSignal) {
+    const directory = runDirectory(db, run)
+    const files = storage(directory)
+    const saved = new Map<string, string>()
+    function publish(change: Omit<RunEvent, 'seq' | 'runId' | 'timestamp'> & { stepId?: string }) {
+      const event = runEventSchema.parse({ ...change, seq: (run.seq ?? 0) + 1,
+        timestamp: new Date().toISOString(), runId: run.id })
+      run.seq = event.seq
+      storeRun(db, run)
+      events.publish(event)
+    }
+    function receive(message: ReporterMessage) {
+      if (message.type === 'checkpoint') {
+        for (const { id, type, createdAt } of readEvidence(files, run).artifacts) {
+          if (saved.get(id) === createdAt) continue
+          saved.set(id, createdAt)
+          publish({ type: 'evidence.saved', payload: { id, type } })
+        }
+        return
+      }
+      const step = run.stepResults.find(item => item.status !== 'passed')
+      if (!step || step.stepId !== message.stepId) return
+      const { type, stepId } = message
+      if (type === 'step.started') {
+        if (step.status !== 'pending') return
+        step.status = 'running'
+        publish({ type, stepId, payload: {} })
+      } else if (step.status === 'running') {
+        step.status = type === 'step.failed' ? 'failed' : 'passed'
+        step.durationMs = message.durationMs
+        if (type === 'step.failed') step.error = message.error
+        publish({ type, stepId, payload: { durationMs: message.durationMs, ...(step.error && { error: step.error }) } })
+      }
+    }
     try {
       run.status = 'running'
       run.startedAt = new Date().toISOString()
-      storeRun(db, run)
-      run.error = await launch(run, runDirectory(db, run), deadline, signal)
+      publish({ type: 'run.started', payload: { total: run.stepResults.length } })
+      run.error = await launch(run, directory, deadline, signal, receive)
       run.status = run.error ? 'failed' : 'passed'
       if (run.error) {
         run.failureKind = run.error === 'INTERRUPTED' ? 'interrupted'
@@ -29,11 +65,15 @@ export function coordinator(db: Storage, approved: string[], launch = execute) {
       run.failureKind = 'infrastructure'
     } finally {
       finish(run)
-      try { storeRun(db, run) } finally { active = undefined }
+      try {
+        publish({ type: 'run.completed', payload: { status: run.status === 'passed' ? 'passed' : 'failed',
+          durationMs: run.durationMs!, failureKind: run.failureKind } })
+      } finally { active = undefined }
     }
   }
 
   return {
+    events,
     blocks: (id: string) => active?.scenarioId === id && isActive(active),
     close() {
       controller?.abort()

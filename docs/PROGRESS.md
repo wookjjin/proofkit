@@ -1,6 +1,6 @@
 # Development progress
 
-Last updated 2026-12-22 KST. Day 7 (scheduled 2026-12-30) implemented. Day 6 live OpenAI validation remains blocked by missing configuration.
+Last updated 2026-12-22 KST. Day 8 (scheduled 2026-12-31) implemented. Day 6 live OpenAI validation remains blocked by missing configuration.
 Pure Vapor trial adopted. VDOM on the same RC verified.
 
 ## Completed (planning only)
@@ -228,3 +228,28 @@ evidence.json을 저장한다. 결과 화면에서 진단 요약과 수집 오�
 강제 종료나 브라우저 연결 단절 시 마지막 화면과 Trace는 누락될 수 있다. 단계별로 저장된 기록은 유지한다.
 이미지와 Trace는 완전한 비식별화를 보장하지 않는다. 검증은 로컬 macOS Chromium에서 수행했다.
 Day 6 실제 모델 호출은 설정이 없어 미검증 상태로 남아 있다. 다음 작업은 Day 8 Reporter와 SSE 기반 실행 진행 상황과 재연결 처리다.
+
+## Day 8 — 실시간 실행과 상태 복구 (2026-12-22 KST)
+
+- [x] Playwright Reporter, NDJSON 줄 조립과 공유 이벤트 계약을 연결했다. 단계별 상태와 seq를 저장한 뒤 SSE로 전달한다.
+- [x] 최근 256개 이벤트 재전송, REST 동기화와 종료 처리를 구현했다. 연결 종료와 Runner 수명은 독립적이다.
+- [x] 실행 화면에 현재 단계, 완료 수, 경과 시간, 증거·진단 집계와 연결 상태를 추가했다. 기존 결과 목록과 재실행을 유지했다.
+
+### 검증 기록
+
+- pnpm typecheck, pnpm lint, pnpm test(9개 파일 30개), pnpm test:spike(1개), pnpm test:runner(2개) 통과.
+- 실제 Chromium 로그인 실행의 단계 성공 수, 연속 seq, 스크린샷 저장 이벤트와 마지막 이벤트만 재전송하는 응답을 확인했다.
+  API 재시작 후 같은 실행 결과와 증거를 읽고 버퍼가 비었을 때 sync 응답을 확인했다. 시간 초과, 잘못된 실행 사본과 중단도 검사했다.
+- Chromium 오프라인 전환으로는 기존 연결이 유지됐다. 테스트 서버에서 실제 SSE 소켓을 끊자 Vite가 종료를 전달하지 않아 프록시를 수정했다.
+  재연결 요청의 전체 헤더에서 Last-Event-ID를 확인했다. 실행 중 새로고침을 거쳐 실패·건너뜀, Trace 저장과 종료 순번을 검증했다.
+- pnpm verify:renderers, pnpm build:vapor, pnpm build:vdom 통과. pnpm test:smoke와 pnpm test:smoke:build 각각 2개,
+  pnpm test:e2e와 pnpm test:e2e:build 각각 16개 통과. 마지막 진단 간격과 재조회 버튼 조정 후 타입·린트·두 빌드와
+  run-events.spec.ts 개발·미리보기 × Vapor·VDOM 4개를 다시 통과했다.
+- ui-ux-pro-max의 단계 표시 지침을 적용했다. 375px에서 진단 항목을 단위별로 줄바꿈했다. hallmark가 분리된 전역 스타일을 읽지 못해
+  RunPage와 공용 CSS를 함께 검사했다. 최종 sloplint --render 5개 화면에서 FAIL·REFLEX·WARN 0건, impeccable detect 0건이었다.
+
+### 한계와 다음 작업
+
+실행 전체 이벤트 이력은 보관하지 않는다. 버퍼 유실 시 저장된 최신 상태로 복구하며 서버 중단 시 브라우저 실행을 이어서 재개하지 않는다.
+검증 환경은 로컬 macOS Chromium이다. Day 6 실제 OpenAI 호출은 설정이 없어 미검증 상태다.
+Day 9는 휴식 및 미완료 P0 점검 일정이다. 실행 이력과 상세 증거 뷰어, 보고서는 Day 10 범위로 유지한다.

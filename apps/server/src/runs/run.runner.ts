@@ -2,13 +2,15 @@ import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { rmSync } from 'node:fs'
-import { resultsSchema, type Run, type RunCode } from '@proofkit/contracts'
+import { resultsSchema, type Run, type ReporterMessage, type RunCode } from '@proofkit/contracts'
 import { storage } from '../shared/storage.ts'
+import { parseLines } from './run.ndjson.ts'
 
 const cli = createRequire(import.meta.url).resolve('@playwright/test/cli')
 const cwd = fileURLToPath(new URL('../../', import.meta.url))
 
-export function execute(run: Run, directory: string, deadline: number, signal: AbortSignal) {
+export function execute(run: Run, directory: string, deadline: number, signal: AbortSignal,
+  receive: (message: ReporterMessage) => void = () => {}) {
   const db = storage(directory)
   const env: NodeJS.ProcessEnv = { PROOFKIT_RUN_DIR: directory }
   for (const key of ['PATH', 'HOME', 'TMPDIR', 'TMP', 'TEMP', 'SystemRoot', 'PLAYWRIGHT_BROWSERS_PATH', 'LANG']) {
@@ -17,8 +19,11 @@ export function execute(run: Run, directory: string, deadline: number, signal: A
   return new Promise<RunCode | undefined>(resolve => {
     const group = process.platform !== 'win32'
     const child = spawn(process.execPath, [cli, 'test', '--config', 'playwright.runner.config.ts'], {
-      cwd, env, shell: false, detached: group, stdio: 'ignore',
+      cwd, env, shell: false, detached: group, stdio: ['ignore', 'pipe', 'ignore'],
     })
+    child.stdout.setEncoding('utf8').on('data', parseLines(message => {
+      try { receive(message) } catch { stop('RUNNER_ERROR') }
+    }))
     let reason: RunCode | undefined
     let escalation: NodeJS.Timeout | undefined
     function terminate(kill: NodeJS.Signals) {
