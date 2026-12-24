@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { runEventSchema, evidenceSchema, type EvidenceType, acceptedSchema, isActive, runSchema, scenarioSchema, type Scenario } from '@proofkit/contracts'
+import { reportSchema, runEventSchema, evidenceSchema, type EvidenceType, acceptedSchema, isActive, runSchema, scenarioSchema, type Scenario } from '@proofkit/contracts'
 import { createServer } from '../app.ts'
 import { demoServer } from '../../../../examples/demo-app/server.ts'
 
@@ -163,12 +163,22 @@ test('real Chromium runner via the API', { timeout: 120000 }, async t => {
   await app.close()
   app = createServer(root, [], [])
   assert.deepEqual(await get(id), first)
+  const report = async (runId: string) => reportSchema.parse((await app.inject('/api/runs/' + runId + '/report?format=json')).json())
+  const restored = await report(id)
+  assert.equal(restored.run.status, 'passed')
+  assert.equal(restored.scenario.title, first.scenarioTitle)
+  assert.equal(restored.summary.passed, first.stepResults.length)
+  assert(!JSON.stringify(restored).includes('demo-only'))
   assert.match(await stream(1), /event: sync/)
   assert.deepEqual(await evidence(id), original)
   assert.deepEqual(await artifact(id, 'screenshot'), png)
   assert.deepEqual(await evidence(missing.id), failure)
   await rm(join(root, 'projects', project.id, 'runs', missing.id, 'trace.zip'))
   assert.equal((await evidence(missing.id)).status, 'partial')
+  const partialReport = await report(missing.id)
+  assert.equal(partialReport.evidenceStatus, 'partial')
+  assert(!partialReport.evidence.some(item => item.type === 'trace'))
+  assert.equal(partialReport.summary.skipped, 1)
   const trace = failure.artifacts.find(a => a.type === 'trace')!
   assert.equal((await app.inject(evidencePath(missing.id) + '/' + trace.id)).statusCode, 404)
   assert.equal((await submit(invalid)).statusCode, 403)

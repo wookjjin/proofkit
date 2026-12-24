@@ -1,3 +1,4 @@
+import RunHistory from '../runs/RunHistory.vue'
 import ScenarioGeneratePage from '../scenarios/ScenarioGeneratePage.vue'
 import RunPage from '../runs/RunPage.vue'
 import ScenarioPage from '../scenarios/ScenarioPage.vue'
@@ -18,6 +19,7 @@ export const router = createRouter({
     { path: '/projects/new', component: ProjectFormPage },
     { path: '/projects/:projectId', component: ProjectDetailPage },
     { path: '/projects/:projectId/edit', component: ProjectFormPage },
+    { path: '/projects/:projectId/runs', component: RunHistory },
     { path: '/projects/:projectId/scenarios/generate', component: ScenarioGeneratePage },
     { path: '/projects/:projectId/scenarios/new', component: ScenarioPage, name: 'scenario-new' },
     { path: '/projects/:projectId/scenarios/:scenarioId', component: ScenarioPage, name: 'scenario-detail' },

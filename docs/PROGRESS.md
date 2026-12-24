@@ -1,6 +1,6 @@
 # Development progress
 
-Last updated 2026-12-24 KST. Day 9 (scheduled 2027-01-01) implemented. Day 6 live OpenAI validation remains blocked by missing configuration.
+Last updated 2026-12-24 KST. Day 10 (scheduled 2027-01-02) implemented. Day 6 live OpenAI validation remains blocked by missing configuration.
 Pure Vapor trial adopted. VDOM on the same RC verified.
 
 ## Completed (planning only)
@@ -280,3 +280,15 @@ Day 9는 휴식 및 미완료 P0 점검 일정이다. 실행 이력과 상세 �
 
 지속적인 쓰기 장애 중 서버까지 종료되면 메모리에 보류한 최종 판정은 유실될 수 있다. 손상 기록은 자동 복구하거나 삭제하지 않는다.
 이미지와 Trace는 여전히 공유 전 검토가 필요하다. Day 10은 실행 이력 화면, 상세 증거 뷰어, HTML·Markdown·JSON 보고서와 통합 데모다.
+
+## Day 10 — 실행 이력, 증거 상세와 보고서 (2026-12-24 KST)
+
+- 프로젝트 최근 실행 3건, 전체 이력과 상태·시나리오 필터, 손상 기록 제외 안내를 추가했다.
+- PNG 확대·저장, 콘솔과 네트워크 필터, 페이지 예외, 재시도와 Trace 열람 안내를 제공한다.
+- 실행 당시 사본에서 HTML·Markdown·JSON 보고서를 생성한다. 증거 링크에는 원래 로컬 웹 앱이 필요하다. D041–D043 참고.
+- pnpm typecheck, pnpm lint, pnpm test (41건), pnpm test:spike, pnpm test:runner (2건), pnpm verify:renderers, pnpm build:vapor, pnpm build:vdom 통과.
+- 실제 Chromium에서 pnpm test:smoke와 pnpm test:smoke:build 각각 2건, pnpm test:e2e와 pnpm test:e2e:build 각각 24건 통과. 두 렌더러에서 성공·실패 데모, 이력 필터, 증거 상세, 원본 시나리오 삭제 후 세 형식 다운로드와 집계 일치, 저장한 HTML에서 증거로 복귀하는 흐름을 확인했다.
+- 서버 재시작 후 양쪽 빌드에서 정상 이력 3건과 손상 기록 1건 제외 안내를 확인했다. 다운로드한 Vapor Trace ZIP 무결성 검사와 로컬 Trace Viewer에서 missing 클릭 1,100ms 시간 초과 확인.
+- ui-ux-pro-max의 반응형 표 지침을 적용했다. hallmark 렌더 검사 10개 캡처에서 FAIL·REFLEX·WARN 0건, impeccable detect 결과 0건. HTML 보고서의 375px 화면과 인쇄 에뮬레이션에서 가로 넘침이 없었다.
+- API 키와 모델 설정이 없어 OpenAI 실호출은 미검증이다. AI 흐름은 SDK 모의 응답으로 검증했다.
+- 다음 Day 11에는 로컬 설치와 데모 절차를 재점검하고 알려진 제약과 릴리스 노트를 정리한다. 태그와 배포는 별도 승인 후 진행한다.

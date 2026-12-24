@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RunHistory from '../runs/RunHistory.vue'
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useProjects } from './useProjects'
@@ -83,6 +84,7 @@ async function remove() {
       </dd>
     </dl>
     <ScenarioList :project-id="data.project.id" :items="data.items" />
+    <RunHistory recent />
     <dialog ref="dialog" aria-labelledby="delete-title">
       <h2 id="delete-title">프로젝트를 삭제할까요?</h2>
       <p>‘{{ data.project.name }}’ 프로젝트를 삭제하면 복구할 수 없습니다.</p>

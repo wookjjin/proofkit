@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ReportExport from '../reports/ReportExport.vue'
+import { getProject } from '../projects/project.api'
 import EvidencePanel from '../evidence/EvidencePanel.vue'
 import { getScenario } from '../scenarios/scenario.api'
 import { failure } from '../shared/http'
@@ -26,6 +28,15 @@ watch(() => run.value && !isActive(run.value) ? run.value : undefined, async (re
     if (!controller.signal.aborted) original.value = failure(cause).code === 'NOT_FOUND' ? 'deleted' : 'unknown'
   }
 })
+const projectName = ref('')
+watch(() => run.value?.projectId, async (id, _, cleanup) => {
+  projectName.value = ''
+  if (!id) return
+  const controller = new AbortController()
+  cleanup(() => controller.abort())
+  const project = await getProject(id, controller.signal).catch(() => undefined)
+  if (!controller.signal.aborted && project) projectName.value = project.name
+})
 const labels = {
   queued: '준비 중', running: '실행 중', passed: '성공', failed: '실패', cancelled: '취소됨',
   pending: '대기', skipped: '건너뜀',
@@ -40,18 +51,23 @@ function time(ms?: number | null) {
 <template>
   <LoadState v-if="error || !run" :message="error" @retry="attempt++" />
   <template v-else>
-    <RouterLink :to="'/projects/' + run.projectId">프로젝트로 돌아가기</RouterLink>
+    <div class="run-links">
+      <RouterLink :to="'/projects/' + run.projectId">{{ projectName || '프로젝트로 돌아가기' }}</RouterLink>
+      <RouterLink :to="'/projects/' + run.projectId + '/runs'">실행 이력</RouterLink>
+    </div>
     <div class="heading">
       <h1>{{ run.scenarioTitle }}</h1>
       <div class="actions run-actions">
         <RouterLink v-if="original !== 'deleted'" class="button" :to="scenario">{{ original === 'changed' ? '최신 버전 검토' : '시나리오 확인' }}</RouterLink>
+        <ReportExport v-if="!isActive(run)" :key="run.id" :run-id="run.id" />
         <RunButton v-if="!isActive(run) && original === 'same'" :id="run.scenarioId" :revision="run.scenarioRevision" repeat />
       </div>
     </div>
     <section class="sheet run-summary">
       <h2 role="status" aria-atomic="true" :data-state="run.status">실행 결과 / {{ labels[run.status] }}</h2>
       <p>버전 {{ run.scenarioRevision }} / Chromium <time :datetime="run.startedAt ?? run.createdAt">{{ new Date(run.startedAt ?? run.createdAt).toLocaleString('ko-KR') }}</time></p>
-      <p v-if="run.durationMs != null">전체 소요 시간 {{ time(run.durationMs) }}</p>
+      <p v-if="run.durationMs != null">전체 소요 시간 {{ time(run.durationMs) }} <time v-if="run.completedAt" :datetime="run.completedAt">종료 {{ new Date(run.completedAt).toLocaleString('ko-KR') }}</time></p>
+      <p>실행 ID <code>{{ run.id }}</code></p>
       <p v-if="original === 'changed'">실행 후 시나리오가 변경됐습니다. 최신 버전을 검토한 뒤 실행해 주세요.</p>
       <p v-if="original === 'deleted'">원본 시나리오가 삭제됐습니다. 이 실행의 결과와 증거는 계속 확인할 수 있습니다.</p>
       <p v-if="original === 'unknown'" role="alert">원본을 불러오지 못했습니다. 시나리오 확인에서 최신 내용을 확인해 주세요.</p>
@@ -72,6 +88,6 @@ function time(ms?: number | null) {
       </li>
     </ol>
     <p class="run-note">검증 단계가 모두 통과해야 성공으로 판정합니다. 콘솔이나 네트워크 경고만으로 실패하지 않습니다.</p>
-    <EvidencePanel v-if="!isActive(run)" :run-id="run.id" />
+    <EvidencePanel v-if="!isActive(run)" :run-id="run.id" :steps="run.stepResults" />
   </template>
 </template>

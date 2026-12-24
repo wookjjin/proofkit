@@ -27,6 +27,7 @@ test('terminal storage outage, retry, changed and deleted original', async ({ pa
     await expect(page.getByRole('alert')).toContainText('결과를 저장하지 못했습니다', { timeout: 12000 })
     expect((await start()).status()).toBe(503)
     expect((await request.get('/api/runs/' + id)).status()).toBe(503)
+    expect((await request.get('/api/runs/' + id + '/report?format=json')).status()).toBe(503)
     if (process.env.PROOFKIT_SHOTS) await page.screenshot({ path: process.env.PROOFKIT_SHOTS + '/' + info.project.name + '-pending.png' })
   } finally {
     await request.post('/api/test/storage-restore')
