@@ -1,6 +1,8 @@
-# 11-day roadmap (KST)
+# Proofkit roadmap (KST)
 
-2026-12-24 through 2027-01-03 inclusive. Day 1 is foundation/gate; Day 2–8 core, Day 9 buffer, Day 10 integration, Day 11 release. Days 1–11 implemented, [local release candidate](RELEASE.md) conditionally ready as of 2026-12-24 KST. Live OpenAI validation remains blocked by missing configuration. Keep to P0, one vertical slice, timebox UI polish. Earlier draft placed AI before runner; this plan moves a minimal runner spike early and full runner before AI so manual verification does not depend on the model.
+## v0.1.0 · 11-day MVP
+
+2026-12-24 through 2027-01-03 inclusive. Day 1 is foundation/gate; Day 2–8 core, Day 9 buffer, Day 10 integration, Day 11 release. Days 1–11 implemented, [v0.1.0](RELEASE.md) published on 2026-12-25 KST. Live OpenAI validation remains blocked by missing configuration. Keep to P0, one vertical slice, timebox UI polish. Earlier draft placed AI before runner; this plan moves a minimal runner spike early and full runner before AI so manual verification does not depend on the model.
 
 | Day / date | Focus and tasks | Completion criterion |
 |---|---|---|
@@ -43,4 +45,15 @@
 - [x] Typecheck/lint/unit/E2E/build with real results; recorded renderer gate
 - [x] README and local setup, demo, known limitations and release notes
 
-Future: v0.2 AI failure analysis; v0.3 MCP tools; v1 CI/PR integration. Not commitments for this holiday.
+## v0.2.0 · AI 실패 원인 분석
+
+| 일정 | 범위 | 완료 기준 |
+| --- | --- | --- |
+| Day 12 | 실 OpenAI 연동과 명세 확정 | 명세와 모의 검증 완료. 실호출 및 실제 초안의 두 렌더러 검증은 보류 |
+| Day 13 | 분석 계약과 증거 정제 | 누락·마스킹·길이 제한 테스트, 전송 내용 미리보기 |
+| Day 14 | 분석 API와 저장 | 실제 모델 응답 검증, 중복 차단, 재분석과 재시작 후 기록 보존 |
+| Day 15 | 실패 결과 UI | 전송 승인, 오류 복구, 근거 연결과 이전 분석을 두 렌더러에서 확인 |
+| Day 16 | 보고서와 분석 품질 | 형식 3종, v1 기본값 호환과 v2 선택 포함, 실패 유형별 평가 |
+| Day 17 | 릴리스 검증 | 실호출 증거, 전체 회귀, 문서 및 데모, 출시 판정 |
+
+후속 후보는 v0.3 MCP 도구와 v1 CI/PR 연동이다.

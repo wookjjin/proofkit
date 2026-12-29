@@ -1,3 +1,4 @@
+import { reviewedDemo, reviewSteps } from './generation.review.ts'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -119,4 +120,15 @@ test('SDK errors and refusals are sanitized', async () => {
     expect(response.json().code).toBe(code)
     expect(response.body).not.toMatch(/private reason|dummy/)
   }
+})
+
+test('browser review only accepts the exact read-only demo steps', () => {
+  const demo = { ...valid, steps: reviewSteps }
+  expect(reviewedDemo(demo)).toEqual(demo)
+  for (const steps of [
+    [{ action: 'navigate', url: '/other' }, reviewSteps[1]],
+    [reviewSteps[0], { action: 'click', target: reviewSteps[1].target }, reviewSteps[1]],
+    [reviewSteps[0], { action: 'expectVisible', target: { by: 'text', value: '로그인' } }],
+    [...reviewSteps].reverse(),
+  ]) expect(() => reviewedDemo({ ...demo, steps })).toThrow()
 })

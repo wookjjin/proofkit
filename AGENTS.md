@@ -3,6 +3,11 @@
 ## Project
 Proofkit is a local-first developer tool that converts natural-language acceptance requirements into reviewable JSON browser-test scenarios, executes approved scenarios with Playwright, and collects verifiable evidence. MVP: 2026-12-24 through 2027-01-03 (11 calendar days, KST). Communicate in Korean; use English for identifiers and filenames.
 
+## v0.2 scope
+- Follow the v0.2 acceptance criteria in docs/SPEC.md and the Day 12–17 plan in docs/ROADMAP.md. Preserve v0.1 data and reporting defaults.
+- Distinguish live provider results, replayed drafts and mock responses. Keep paid checks explicit and separate from routine regression.
+- Failure analysis is advisory. Require review of the sanitized payload before sending it. Keep original artifacts local and never let model output change a verdict or trigger execution.
+
 ## Read the right context
 - Always inspect the current repository, this file, and [docs/PROGRESS.md](docs/PROGRESS.md) before starting work.
 - Read the relevant parts of [docs/SPEC.md](docs/SPEC.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/ROADMAP.md](docs/ROADMAP.md), and [docs/DECISIONS.md](docs/DECISIONS.md). For Day 1 use [prompts/DAY-01.md](prompts/DAY-01.md).

@@ -1,6 +1,6 @@
 # Development progress
 
-Last updated 2026-12-24 KST. Day 11 (scheduled 2027-01-03) local release candidate conditionally ready. Day 6 live OpenAI validation remains blocked by missing configuration.
+Last updated 2026-12-25 KST. v0.1.0 published. Day 12 implementation complete. Live OpenAI validation deferred.
 Pure Vapor trial adopted. VDOM on the same RC verified.
 
 ## Completed (planning only)
@@ -302,3 +302,10 @@ Day 9는 휴식 및 미완료 P0 점검 일정이다. 실행 이력과 상세 �
 - README의 수동 작성부터 실제 Chromium 실행, 실패 Trace 열람, 재실행과 다운로드를 검증했다. 서버 재시작 후 두 빌드에서 5건의 이력을 확인했다. [한국어 자막 데모](assets/proofkit-demo.mp4)는 영상 전체 디코딩 검사를 통과했다.
 - ui-ux-pro-max 지침에 따라 반응형과 키보드 접근성을 검토했다. 72개 조합에서 가로 넘침이 없었다. hallmark는 공용 스타일을 포함해 5개 SFC와 두 URL의 캡처 10개를 검사했고 FAIL·REFLEX·WARN 모두 0건이었다. impeccable detect --json --changed 결과는 빈 배열이었다.
 - pnpm test:ai:live는 키와 모델이 없어 SKIP(종료 코드 2). 두 빌드에서 수동 전환과 모의 응답 흐름을 검증했다. 다음 확인 항목은 실제 모델 응답과 검토 후 실행이다. 커밋·태그·게시 작업은 진행하지 않았다.
+
+## Day 12 — v0.2 명세와 생성 검증 (2026-12-25 KST, 실호출 보류)
+
+- v0.1.0 태그의 0e150dd에서 codex/v0.2-ai-failure-analysis 브랜치를 생성했다. SPEC에 v0.2 인수 기준을 확정하고 D047–D049와 Day 12–17 일정을 기록했다. 분석 API와 화면은 아직 구현하지 않았다.
+- pnpm test:ai:review는 SDK 모의 응답을 기존 생성 경로로 파싱한 뒤 실제 Chromium에서 두 렌더러로 검증했다. 제목 변경, JSON 검토, 명시적 저장, 새로고침, 버전과 단계 보존, 명시적 실행 및 두 단계 성공을 확인했다. 허용하지 않은 대상·동작·순서는 단위 테스트에서 거절했다.
+- pnpm typecheck, pnpm lint, pnpm test(42건), pnpm verify:renderers, pnpm build:vapor, pnpm build:vdom 통과. pnpm test:smoke와 pnpm test:smoke:build 각각 2건, pnpm test:ai:review 2건 통과. apps/web의 playwright test scenario-generation.spec.ts를 기본 설정과 playwright.preview.ts에서 각각 2건 통과했다. 총 52건의 선별 검증이며 전체 회귀와 실호출은 포함하지 않는다.
+- pnpm test:ai:live와 pnpm test:ai:live:review 모두 OPENAI_API_KEY와 OPENAI_MODEL 미설정으로 SKIP(종료 코드 2). 실제 모델 및 계정 호환성, 실제 초안의 검토와 실행은 미확인이다. 사용자 요청으로 실호출 검증은 별도 보류한다. 다음 작업은 Day 13 분석 계약과 증거 정제다.

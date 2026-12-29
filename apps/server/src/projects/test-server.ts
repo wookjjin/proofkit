@@ -1,3 +1,4 @@
+import { replayDemo } from '../scenarios/generation.review.ts'
 import { storage } from '../shared/storage.ts'
 import { demoGenerator } from '../scenarios/generation.fixture.ts'
 import { demoServer } from '../../../../examples/demo-app/server.ts'
@@ -11,7 +12,7 @@ const root = await mkdtemp(join(tmpdir(), 'proofkit-web-'))
 const site = demoServer().listen(port + 100, '127.0.0.1')
 const disk = storage(root)
 let failTerminal = false
-const app = createServer(root, ['http://127.0.0.1:' + port], ['http://127.0.0.1:' + (port + 100)], demoGenerator(), {
+const app = createServer(root, ['http://127.0.0.1:' + port], ['http://127.0.0.1:' + (port + 100)], process.argv[3] === '--review' ? replayDemo() : demoGenerator(), {
   ...disk,
   write(data, ...parts) {
     if (failTerminal && data && typeof data === 'object' && 'completedAt' in data && data.completedAt) {

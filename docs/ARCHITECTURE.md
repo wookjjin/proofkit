@@ -66,3 +66,24 @@ flowchart LR
 서버는 JSON을 같은 디렉터리의 임시 파일에서 이름을 바꿔 저장한다. 증거 조회는 실행과 증거 ID로 제한한다. 보고서는 종료된 실행 사본을 대조하고 요청 시점에 생성한다. 보고서 파일은 서버에 저장하지 않는다. 증거 링크는 원래 웹 주소의 실행 화면으로 돌아간다.
 
 연결 확인과 브라우저 실행의 허용 목록은 분리한다. 루프백 서버는 Host와 Origin을 확인한다. 테스트 계정만 사용하고 외부에 서버를 공개하지 않는다. 시나리오와 실행 사본은 평문이며 PNG와 Trace에는 화면이나 요청 정보가 남을 수 있다. 공유 전 직접 확인한다.
+
+## v0.2 · 생성 검증과 분석 설계
+
+Day 12의 검증 진입점은 서버의 scenarios/generation.live.ts다. 실제 또는 모의 SDK 응답을 draftFor로 검증한다. 브라우저 검증 모드에서는 generation.review.ts가 데모의 두 단계와 정확히 대조한다. API 키와 모델 환경 변수를 제거한 자식 프로세스가 Playwright를 실행한다. 두 테스트 서버는 동일한 데모 요청에만 전달받은 초안을 재생한다. 각 렌더러가 독립된 임시 프로젝트에 검토 결과를 저장하고 기존 Runner를 실행한다. 제품의 생성 API에는 재생 경로를 추가하지 않는다.
+
+아래 분석 경로는 Day 13 이후 구현 대상이다.
+
+```mermaid
+flowchart LR
+  Run["실패한 실행과 사본"] --> Filter["analysis · 허용 필드 선별과 정제"]
+  Evidence["단계별 진단 발췌"] --> Filter
+  Filter --> Preview["전송 내용 확인"]
+  Preview -->|사용자 승인| Server["서버에서 확인 내용 재대조"]
+  Server --> Model["OpenAI Structured Outputs"]
+  Model --> Validate["Zod와 증거 참조 검증"]
+  Validate --> History["실행별 analyses"]
+  History --> UI["실패 상세와 로컬 증거"]
+  History -->|선택 시| Report["분석 포함 보고서"]
+```
+
+웹과 서버에 analysis 도메인을 두고 요청·응답 스키마는 packages/contracts/src/analysis.ts에서 공유한다. 각 결과는 실행 디렉터리의 `analyses/<analysis-id>.json`에 보관한다. Runner와 SSE는 분석 완료를 기다리지 않는다. AI는 증거 경로와 실행 권한을 받지 않는다.
