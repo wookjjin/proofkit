@@ -8,6 +8,7 @@
     "verify:renderers": "pnpm --dir apps/web exec node tests/verify-renderers.ts",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
+    "test:analysis": "vitest run apps/server/src/analysis",
     "dev:server": "pnpm --dir apps/server dev",
     "dev": "pnpm dev:vapor",
     "build": "pnpm build:vapor",

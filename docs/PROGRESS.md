@@ -1,6 +1,6 @@
 # Development progress
 
-Last updated 2026-12-25 KST. v0.1.0 published. Day 12 implementation complete. Live OpenAI validation deferred.
+Last updated 2026-12-29 KST. v0.1.0 published. Day 13 local analysis preview implemented. Live OpenAI validation deferred.
 Pure Vapor trial adopted. VDOM on the same RC verified.
 
 ## Completed (planning only)
@@ -309,3 +309,12 @@ Day 9는 휴식 및 미완료 P0 점검 일정이다. 실행 이력과 상세 �
 - pnpm test:ai:review는 SDK 모의 응답을 기존 생성 경로로 파싱한 뒤 실제 Chromium에서 두 렌더러로 검증했다. 제목 변경, JSON 검토, 명시적 저장, 새로고침, 버전과 단계 보존, 명시적 실행 및 두 단계 성공을 확인했다. 허용하지 않은 대상·동작·순서는 단위 테스트에서 거절했다.
 - pnpm typecheck, pnpm lint, pnpm test(42건), pnpm verify:renderers, pnpm build:vapor, pnpm build:vdom 통과. pnpm test:smoke와 pnpm test:smoke:build 각각 2건, pnpm test:ai:review 2건 통과. apps/web의 playwright test scenario-generation.spec.ts를 기본 설정과 playwright.preview.ts에서 각각 2건 통과했다. 총 52건의 선별 검증이며 전체 회귀와 실호출은 포함하지 않는다.
 - pnpm test:ai:live와 pnpm test:ai:live:review 모두 OPENAI_API_KEY와 OPENAI_MODEL 미설정으로 SKIP(종료 코드 2). 실제 모델 및 계정 호환성, 실제 초안의 검토와 실행은 미확인이다. 사용자 요청으로 실호출 검증은 별도 보류한다. 다음 작업은 Day 13 분석 계약과 증거 정제다.
+
+## Day 13 — 분석 데이터 계약과 로컬 미리보기 (2026-12-29 KST)
+
+- v0.2 공유 계약에 입력·결과·저장 기록·승인 요청과 실제 전송 후보에 존재하는 참조만 받는 검증 함수를 추가했다. [미리보기 사용법](../README.md#실패-분석에-사용할-내용-미리보기-v02-개발-중)과 D050–D052를 기록했다.
+- GET /api/runs/:id/analysis/preview는 디스크에 확정된 실패 결과와 당시 사본만 읽는다. 원본 파일을 변경하지 않고 요구사항은 기본 제외한다. 중복을 통합하고 실패 단계 관련 기록을 우선해 전송 후보를 16 KiB로 제한한다. ID는 실행과 옵션에 묶어 5분간 최대 100개를 보관한다.
+- 실제 Chromium에서 정상 로그인과 잘못된 비밀번호 안내 검증의 성공 결과를 제외했다. 없는 요소 클릭 실패와 진단 페이지 텍스트 불일치에서 실패 단계, 콘솔과 페이지 오류, HTTP 404·500, 요청 실패를 확인했다. 시나리오 삭제, 서버 재시작, Trace 누락, 저장 보류도 검사했다.
+- 별도 가짜 데이터 검사에서 SESSION_ID, X-Session-Id, 공백을 +로 바꾼 폼 값의 마스킹 누락을 발견해 보완했다. 보완 후 20개 샘플에서 테스트용 민감값이 남지 않았다. 임의의 자유 텍스트 전체에 대한 제거 보장은 없으므로 전송 전 검토는 계속 필요하다.
+- Node.js 26.14.0과 pnpm 12.29.0에서 pnpm verify:release, pnpm test:ai:review 통과. typecheck, lint, verify:renderers와 두 빌드 통과. 단위 51건(분석 전용 pnpm test:analysis 9건 포함), Spike 1건, Runner 2건, 개발·빌드 Smoke 각 2건, 개발·빌드 E2E 각 24건, 모의 AI 검토 2건으로 총 108건 통과했다. 마스킹 변경 후 typecheck, lint, test, test:runner와 개발 E2E 전체를 별도 재실행했다. 중복 검사는 합계에서 제외했다.
+- 실제 OpenAI API 호출은 계속 보류한다. 다음 Day 14에는 미리보기 소비 함수를 분석 요청에 연결하고 분석 결과 저장과 재조회, 재분석을 구현한다.

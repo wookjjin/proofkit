@@ -71,7 +71,12 @@ flowchart LR
 
 Day 12의 검증 진입점은 서버의 scenarios/generation.live.ts다. 실제 또는 모의 SDK 응답을 draftFor로 검증한다. 브라우저 검증 모드에서는 generation.review.ts가 데모의 두 단계와 정확히 대조한다. API 키와 모델 환경 변수를 제거한 자식 프로세스가 Playwright를 실행한다. 두 테스트 서버는 동일한 데모 요청에만 전달받은 초안을 재생한다. 각 렌더러가 독립된 임시 프로젝트에 검토 결과를 저장하고 기존 Runner를 실행한다. 제품의 생성 API에는 재생 경로를 추가하지 않는다.
 
-아래 분석 경로는 Day 13 이후 구현 대상이다.
+Day 13에는 미리보기 API와 승인 내용 재검증 함수까지 구현했다. 아래 흐름에서 모델 요청과 영속성, 화면 및 보고서 연동은 후속 범위다.
+
+- 보고서와 분석은 [run.storage.ts](../apps/server/src/runs/run.storage.ts)의 verifiedSnapshot 함수로 동일한 실행 사본을 확인한다. 미리보기는 저장 보류 여부만 읽고 저장 재시도를 유발하지 않는다.
+- 서버의 [analysis.context.ts](../apps/server/src/analysis/analysis.context.ts)는 evidence.json의 메타데이터와 허용 파일명을 확인한 뒤 Console, Page Error, Network JSON만 각각 기존 Zod 계약으로 다시 검증한다. 손상된 채널은 제외하고 원본을 보존한다.
+- `step-2`는 실행 당시 두 번째 단계다. `console-3`은 그 실행의 콘솔 파일에서 세 번째 항목이다. 번호는 1부터 시작하며 중복 통합 후에도 최초 항목의 번호를 유지한다. 단계가 불명인 기록에 단계 번호를 추측해 넣지 않는다.
+- 각 Fastify 인스턴스는 미리보기 저장소를 하나씩 갖는다. 만료 항목을 발급 시와 1분 간격으로 정리하며 사용 시에도 만료를 검사한다. 프로세스 종료 시 정리 타이머와 기록을 제거한다. 분석 요청을 구현할 때는 일회성 소비 함수가 반환한 payload만 사용한다.
 
 ```mermaid
 flowchart LR
@@ -86,4 +91,4 @@ flowchart LR
   History -->|선택 시| Report["분석 포함 보고서"]
 ```
 
-웹과 서버에 analysis 도메인을 두고 요청·응답 스키마는 packages/contracts/src/analysis.ts에서 공유한다. 각 결과는 실행 디렉터리의 `analyses/<analysis-id>.json`에 보관한다. Runner와 SSE는 분석 완료를 기다리지 않는다. AI는 증거 경로와 실행 권한을 받지 않는다.
+서버의 analysis 도메인과 웹은 [공유 계약](../packages/contracts/src/analysis.ts)을 사용한다. Day 14에는 분석 결과를 실행 디렉터리의 `analyses/<analysis-id>.json`에 저장할 예정이다. Runner와 SSE는 분석 완료를 기다리지 않는다. AI는 증거 경로와 실행 권한을 받지 않는다.

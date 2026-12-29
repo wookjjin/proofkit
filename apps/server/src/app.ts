@@ -1,3 +1,4 @@
+import { analysisRoutes } from './analysis/analysis.routes.ts'
 import { reportRoutes } from './reports/report.routes.ts'
 import { evidenceRoutes } from './evidence/evidence.routes.ts'
 import { generationRoutes, type Generator } from './scenarios/generation.ts'
@@ -36,6 +37,7 @@ export function createServer(
   app.get('/health', (): Health => ({ status: 'ok' }))
   projectRoutes(app, db, approved)
   const runs = runRoutes(app, db, runOrigins)
+  analysisRoutes(app, db, runs.savePending)
   reportRoutes(app, db, runs.flush)
   scenarioRoutes(app, db, runs.blocks)
   evidenceRoutes(app, db)

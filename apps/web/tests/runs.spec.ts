@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { runSchema } from '@proofkit/contracts'
+import { analysisPreviewSchema, runSchema } from '@proofkit/contracts'
 
 test('explicit run, reload, rerun and failed step', async ({ page, request, baseURL }, info) => {
   test.setTimeout(60000)
@@ -46,6 +46,12 @@ test('explicit run, reload, rerun and failed step', async ({ page, request, base
   await expect(status).toContainText('실패', { timeout: 15000 })
   await expect(page.getByText('건너뜀')).toBeVisible()
   await expect(page.getByText('2단계 실패')).toBeVisible()
+  const preview = analysisPreviewSchema.parse(await page.evaluate(async () =>
+    (await fetch('/api' + location.pathname + '/analysis/preview')).json()))
+  expect(preview.payload.failedStep).toBe(2)
+  expect(preview.payload.steps[1].error).toBe('STEP_TIMEOUT')
+  expect(preview.payload.requirements).toBeUndefined()
+  expect(JSON.stringify(preview.payload)).not.toContain(project)
   await shot('failed')
   await page.setViewportSize({ width: 375, height: 812 })
   await shot('mobile-failed')

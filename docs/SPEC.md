@@ -128,6 +128,34 @@ Response create-run: 202 + { id, scenarioId, status: "queued" } (planned). 400 i
 5. 분석 결과는 schemaVersion 1, summary, category, confidence(low/medium/high), causes(description, evidenceRefs), suggestions(priority, description), limitations로 구성한다. category는 locator, assertion, timing, navigation, network, application, configuration, infrastructure, unknown 중 하나다. 근거가 부족하면 unknown과 한계를 표시한다. 존재하지 않거나 외부에 보내지 않은 증거를 근거로 인용한 결과는 저장하지 않는다.
 6. 서버가 실행·분석 ID, 시각, 모델명을 붙인다. 분석별 JSON을 원자적으로 저장하고 재시작·재분석 후 이전 결과를 보존한다. 키와 원본 프롬프트는 저장하지 않는다. 인증 오류, 요청 한도, 거절, 시간 초과, 손상된 응답과 저장 실패를 구분한다. 오류가 발생해도 기존 실행 판정과 증거, 이전 정상 분석을 변경하지 않는다.
 
+### Day 13 · 전송 미리보기 계약
+
+Day 13에 제공하는 HTTP 경로는 위 표의 GET 미리보기 한 개다. 나머지 경로는 후속 범위다. [공유 스키마](../packages/contracts/src/analysis.ts)의 schemaVersion 1을 사용한다.
+
+- `includeRequirements`는 생략하거나 `true`, `false` 중 하나를 한 번만 지정한다. 기본값은 false다. 다른 쿼리 키와 중복 옵션은 거절한다. 응답은 캐시하지 않는다.
+- 전송 후보는 `payload`뿐이다. `previewId`, `runId`, `expiresAt`, `options`, `summary`, `excluded`, `warnings`는 로컬 확인용이다. `summary.payloadBytes`는 공백 없이 직렬화한 payload의 UTF-8 크기다. HTTP 응답 전체 크기나 모델 토큰 수와 다르다.
+- `redactedCount`는 정제 과정에서 내용이 바뀐 텍스트 필드 수다. 단순 길이 제한과 애초에 추출하지 않은 필드는 제외한다. `omittedDiagnostics`는 수집 한도로 누락됐거나 선별에서 탈락한 확인 가능한 기록 수다. 손상된 파일에서 읽을 수 없는 건수는 추정하지 않는다. 같은 단계에서 정제 결과가 같은 진단은 첫 참조에 count로 합산한다.
+- 실패 단계가 없으면 `failedStep`은 null이다. 원본 단계 ID가 없는 진단에는 stepRef를 지정하지 않는다. 다른 실행의 단계 ID나 선택 범위 밖 단계에 연결된 기록은 제외한다. 네트워크 오류는 HTTP 4xx·5xx와 요청 자체 실패를 구분하며 URL과 오류 메시지를 전송하지 않는다.
+
+| 제한 대상 | 상한과 처리 |
+| --- | --- |
+| 실행 단계 | 실패 단계 전후 최대 20개. 실패 단계가 없으면 마지막 성공 단계를 기준으로 선택 |
+| 진단 기록 | 콘솔 10개, 페이지 오류 5개, 네트워크 10개. 채널별 원본 파일은 기존 수집 한도 200개까지 검증 |
+| 텍스트 | 진단 메시지 500, Locator 값 200, 선택한 요구사항 1,000 UTF-16 코드 단위. 서로게이트 쌍이 잘리지 않게 처리 |
+| 전송 후보 | 16 KiB. 실패 단계와 가까운 정보를 우선 보존하고 주변 Locator와 우선순위가 낮은 진단을 생략 |
+| 서버 메모리 | 인스턴스별 100개, 발급 후 5분. 한도 초과 시 가장 오래된 항목부터 제거 |
+
+| HTTP | 코드와 의미 |
+| --- | --- |
+| 400 | VALIDATION_ERROR · 올바르지 않은 UUID 또는 옵션 |
+| 404 | NOT_FOUND · 실행을 찾을 수 없음 |
+| 409 | ANALYSIS_NOT_ELIGIBLE · 실패로 종료된 실행이 아님 |
+| 503 | RUN_SAVE_PENDING · 최종 결과 저장 보류 |
+| 500 | RUN_UNREADABLE, SNAPSHOT_UNREADABLE, SNAPSHOT_MISMATCH · 필수 기록 손상 또는 사본 불일치 |
+| 200 | 유효한 실패 기록. 진단 손상·누락 시 partial 또는 unavailable과 경고를 반환 |
+
+승인 소비 함수는 실행 불일치·재사용·없는 ID에 ANALYSIS_PREVIEW_INVALID, 만료에 ANALYSIS_PREVIEW_EXPIRED, 정제 데이터 변경에 ANALYSIS_PREVIEW_CHANGED를 사용한다. 모두 409다. 정리된 만료 ID는 없는 ID와 동일하게 처리한다. Day 13에는 이 함수를 호출하는 외부 POST 경로가 없다.
+
 ### P0 · 화면과 내보내기
 
 - 실행 상세에서 판정과 추정을 구분한다. 분석 전, 키 없음, 전송 미리보기, 요청 중, 근거 부족, 성공, 실패, 재분석, 과거 기록을 구분한다. 근거는 동일 실행의 단계·진단으로 연결한다. 전송하지 않은 화면과 Trace는 로컬 참고 자료로만 표시한다.

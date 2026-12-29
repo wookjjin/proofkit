@@ -94,6 +94,7 @@ export function coordinator(db: Storage, approved: string[], launch = execute) {
   return {
     events,
     flush,
+    savePending: (id: string) => pending?.id === id,
     flushProject(id: string) { if (pending?.projectId === id) flush() },
     blocks: (id: string) => active?.scenarioId === id && isActive(active),
     close() {

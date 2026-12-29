@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { idSchema, isActive, runSchema, type Run, type RunSnapshot } from '@proofkit/contracts'
+import { idSchema, isActive, runSchema, runSnapshotSchema, type Run, type RunSnapshot } from '@proofkit/contracts'
 import { missing, Problem } from '../shared/errors.ts'
 import type { Storage } from '../shared/storage.ts'
 import { projectIds } from '../projects/project.storage.ts'
@@ -71,4 +71,19 @@ export function recover(db: Storage) {
       storeRun(db, run)
     }
   }
+}
+
+export function verifiedSnapshot(folder: Storage, run: Run) {
+  const snapshot = (() => {
+    try { return folder.read(runSnapshotSchema, 'scenario.snapshot.json') }
+    catch { throw new Problem(500, 'SNAPSHOT_UNREADABLE', '실행 당시 시나리오를 읽을 수 없습니다.') }
+  })()
+  const { scenario, project } = snapshot
+  const steps = run.stepResults
+  if (project.id !== run.projectId || scenario.id !== run.scenarioId || scenario.revision !== run.scenarioRevision ||
+      scenario.steps.length !== steps.length || steps.some((s, i) =>
+        s.stepId !== scenario.steps[i].id || s.action !== scenario.steps[i].action)) {
+    throw new Problem(500, 'SNAPSHOT_MISMATCH', '실행 기록과 시나리오 사본이 일치하지 않습니다.')
+  }
+  return snapshot
 }

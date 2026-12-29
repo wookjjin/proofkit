@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { reportSchema, runEventSchema, evidenceSchema, type EvidenceType, acceptedSchema, isActive, runSchema, scenarioSchema, type Scenario } from '@proofkit/contracts'
+import { analysisPreviewSchema, reportSchema, runEventSchema, evidenceSchema, type EvidenceType, acceptedSchema, isActive, runSchema, scenarioSchema, type Scenario } from '@proofkit/contracts'
 import { createServer } from '../app.ts'
 import { demoServer } from '../../../../examples/demo-app/server.ts'
 
@@ -120,11 +120,25 @@ test('real Chromium runner via the API', { timeout: 120000 }, async t => {
   assert.equal(partial.status, 'partial')
   assert(!partial.artifacts.some(a => a.type === 'screenshot'))
   assert.match(partial.issues.join(' '), /화면/)
+  const previewPath = (id: string) => '/api/runs/' + id + '/analysis/preview'
+  const preview = async (id: string) => {
+    const response = await app.inject(previewPath(id))
+    assert.equal(response.statusCode, 200, response.body)
+    assert.equal(response.headers['cache-control'], 'no-store')
+    assert.doesNotMatch(response.body, /demo-private|demo-only|127\.0\.0\.1|private-expected/)
+    return analysisPreviewSchema.parse(response.json())
+  }
+  assert.equal((await app.inject(previewPath(first.id))).statusCode, 409)
   const invalid = await create(await fixture('login-invalid'))
-  assert.equal((await wait(await start(invalid))).status, 'passed')
+  const negative = await wait(await start(invalid))
+  assert.equal(negative.status, 'passed')
+  assert.equal((await app.inject(previewPath(negative.id))).statusCode, 409)
   const missing = await wait(await start(await create(await fixture('missing-locator'))))
   assert.deepEqual(missing.stepResults.map(s => s.status), ['passed', 'failed', 'skipped'])
   assert.equal(missing.error, 'STEP_TIMEOUT')
+  const originalPreview = await preview(missing.id)
+  assert.equal(originalPreview.payload.failedStep, 2)
+  assert.equal(originalPreview.payload.steps[1].locator?.value, 'missing')
   const failure = await evidence(missing.id)
   assert.equal(failure.status, 'complete', JSON.stringify(failure))
   assert.equal(failure.artifacts.find(a => a.type === 'screenshot')?.stepId, missing.stepResults[1].stepId)
@@ -147,6 +161,19 @@ test('real Chromium runner via the API', { timeout: 120000 }, async t => {
   assert(!network.includes('demo-private'))
   assert(!(await artifact(diagnostics.id, 'console')).toString().includes('demo-private'))
   assert.match((await artifact(diagnostics.id, 'pageerror')).toString(), /Demo page error/)
+  const failing = await create({ title: 'Failed diagnostics', steps: [
+    { action: 'navigate', url: '/diagnostics' },
+    { action: 'expectVisible', target: { by: 'text', value: '진단 완료' } },
+    { action: 'expectText', target: { by: 'css', value: 'body' }, value: 'private-expected' },
+  ] })
+  const failed = await wait(await start(failing))
+  assert.equal(failed.error, 'TEXT_MISMATCH')
+  const diagnosticsPreview = await preview(failed.id)
+  const entries = diagnosticsPreview.payload.diagnostics
+  for (const type of ['warning', 'error', 'pageerror', 'requestFailed']) assert(entries.some(d => d.type === type), type)
+  for (const code of [404, 500]) assert(entries.some(d => d.type === 'httpError' && d.status === code))
+  assert.equal((await app.inject({ method: 'DELETE', url: '/api/scenarios/' + failing.id })).statusCode, 204)
+  assert.deepEqual((await preview(failed.id)).payload, diagnosticsPreview.payload)
   const navigate = { action: 'navigate', url: '/login' }
   const expectUrl = { action: 'expectUrl', value: '/wrong' }
   for (const [code, steps] of [
@@ -175,6 +202,9 @@ test('real Chromium runner via the API', { timeout: 120000 }, async t => {
   assert.deepEqual(await evidence(missing.id), failure)
   await rm(join(root, 'projects', project.id, 'runs', missing.id, 'trace.zip'))
   assert.equal((await evidence(missing.id)).status, 'partial')
+  const afterRestart = await preview(missing.id)
+  assert.notEqual(afterRestart.previewId, originalPreview.previewId)
+  assert.equal(afterRestart.payload.evidenceStatus, 'partial')
   const partialReport = await report(missing.id)
   assert.equal(partialReport.evidenceStatus, 'partial')
   assert(!partialReport.evidence.some(item => item.type === 'trace'))
@@ -182,7 +212,7 @@ test('real Chromium runner via the API', { timeout: 120000 }, async t => {
   const trace = failure.artifacts.find(a => a.type === 'trace')!
   assert.equal((await app.inject(evidencePath(missing.id) + '/' + trace.id)).statusCode, 404)
   assert.equal((await submit(invalid)).statusCode, 403)
-  assert.equal((await app.inject(prefix + '/runs')).json().length, 10)
+  assert.equal((await app.inject(prefix + '/runs')).json().length, 11)
 })
 
 test('child deadline, invalid snapshot and shutdown cleanup', { timeout: 30000 }, async t => {
