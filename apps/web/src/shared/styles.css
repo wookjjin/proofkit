@@ -251,3 +251,29 @@ dialog .actions { margin-top: 28px; }
   .log-entry { grid-template-columns: 1fr auto auto; font-size: 14px; }
   .log-entry code { grid-column: 1 / -1; }
 }
+
+/* Failure analysis shares the run's reading order and evidence navigation. */
+.analysis { margin-block: 32px; border-block: 1px solid var(--line); padding-block: 24px; }
+.analysis .heading { margin-bottom: 12px; }
+.analysis h2 { margin: 0; }
+.analysis label { max-width: 100%; }
+.analysis select { display: block; max-width: 100%; border: 1px solid var(--border); background: var(--paper); padding: 8px; min-height: 44px; border-radius: 8px; }
+.analysis h3, .analysis-result > strong { display: block; font-weight: 700; margin: 16px 0 4px; }
+.analysis-result > strong { font-size: 17px; }
+.analysis-result li + li { margin-top: 8px; }
+.analysis-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.analysis-result .analysis-links { margin-top: 4px; }
+.analysis button { white-space: nowrap; }
+.analysis-result button { color: var(--accent); padding-inline: 12px; }
+.analysis-review { width: min(94%, 680px); max-height: 94dvh; overflow: auto; }
+.analysis-review label { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-block: 8px; cursor: pointer; }
+.analysis-review input[type=checkbox] { margin: 0; padding: 0; width: 18px; height: 18px; min-height: 0; accent-color: var(--accent); }
+.analysis-review summary { color: var(--accent); cursor: pointer; padding-block: 8px; display: list-item; }
+.analysis-review pre { padding: 12px; background: var(--canvas); white-space: pre-wrap; word-break: break-all; font: 13px/1.6 var(--mono); max-height: 30dvh; overflow: auto; margin-bottom: 12px; }
+.analysis-review .actions { flex-wrap: wrap; justify-content: flex-end; margin-top: 16px; }
+.analysis [role=alert] { color: var(--danger); margin-top: 8px; }
+.run-steps li:focus, .log-entry.cited { background: var(--tint); outline: 2px solid var(--accent); outline-offset: -2px; scroll-margin-block: 96px; }
+@media (max-width: 600px) {
+  .analysis-review { padding: 16px; }
+  .analysis select { font-size: 16px; }
+}

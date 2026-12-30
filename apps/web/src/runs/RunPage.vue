@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AnalysisPanel from '../analysis/AnalysisPanel.vue'
+import { referenceTarget, type ReferenceTarget } from '../analysis/analysis.references'
 import ReportExport from '../reports/ReportExport.vue'
 import { getProject } from '../projects/project.api'
 import EvidencePanel from '../evidence/EvidencePanel.vue'
@@ -15,6 +17,19 @@ import { useRunEvents } from './useRunEvents'
 
 const route = useRoute()
 const { run, error, attempt, canRetry, connection, evidence } = useRunEvents(() => route.params.runId)
+const target = ref<ReferenceTarget>()
+const missing = ref(false)
+watch(() => run.value?.id, () => { target.value = undefined; missing.value = false })
+function locate(id: string) {
+  const next = referenceTarget(id)
+  missing.value = !next
+  target.value = next
+  if (next?.type === 'step') {
+    const row = document.getElementById('run-step-' + next.index)
+    missing.value = !row
+    row?.focus()
+  }
+}
 const original = ref<'checking' | 'same' | 'changed' | 'deleted' | 'unknown'>('checking')
 watch(() => run.value && !isActive(run.value) ? run.value : undefined, async (result, _, cleanup) => {
   original.value = 'checking'
@@ -78,9 +93,11 @@ function time(ms?: number | null) {
         {{ runMessages[run.error] }}
       </p>
     </section>
+    <AnalysisPanel v-if="run.status === 'failed'" :key="run.id" :run-id="run.id" @locate="locate" />
+    <p v-if="missing" role="alert">이 실행에서 해당 근거를 찾지 못했습니다.</p>
     <h2>테스트 단계 {{ run.stepResults.length }}개</h2>
     <ol class="sheet run-steps">
-      <li v-for="(step, i) in run.stepResults" :key="step.stepId" :aria-current="step.status === 'running' ? 'step' : undefined">
+      <li v-for="(step, i) in run.stepResults" :key="step.stepId" :id="'run-step-' + (i + 1)" tabindex="-1" :aria-current="step.status === 'running' ? 'step' : undefined">
         <span>{{ i + 1 }}</span>
         <strong>{{ actions[step.action] }}</strong>
         <span :data-state="step.status">{{ labels[step.status] }}</span>
@@ -88,6 +105,6 @@ function time(ms?: number | null) {
       </li>
     </ol>
     <p class="run-note">검증 단계가 모두 통과해야 성공으로 판정합니다. 콘솔·페이지·네트워크 오류만으로 테스트가 실패하지 않습니다.</p>
-    <EvidencePanel v-if="!isActive(run)" :run-id="run.id" :steps="run.stepResults" />
+    <EvidencePanel v-if="!isActive(run)" :key="'evidence-' + run.id" :target="target" @missing="missing = true" :run-id="run.id" :steps="run.stepResults" />
   </template>
 </template>

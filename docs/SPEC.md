@@ -163,6 +163,12 @@ Response create-run: 202 + { id, scenarioId, status: "queued" } (planned). 400 i
 - 최신 조회는 기록이 없으면 404 ANALYSIS_NOT_FOUND, 모두 손상되면 500 ANALYSIS_UNREADABLE이다. 정상 응답 헤더 X-Proofkit-Unreadable-Analyses에 제외 건수를 담는다. 목록은 {items, unreadableCount}를 반환한다.
 - 설정 누락과 인증 실패는 503, 요청 한도는 429, 시간 초과는 504, 기타 제공자 오류는 502다. 거절·불완전 응답·잘못된 분석은 각각 422 AI_REFUSAL, AI_INCOMPLETE, AI_INVALID_ANALYSIS다. 저장 실패는 500 ANALYSIS_SAVE_FAILED다.
 
+### Day 15 · 실패 상세 화면
+
+- GET /api/analysis/status 응답은 configured 불리언만 담는다. 외부 연결을 검사하지 않는다. 설정이 없어도 로컬 미리보기와 이력 조회가 가능하다.
+- 전송 JSON을 확인하고 확인란을 선택해야 승인할 수 있다. 옵션 변경과 만료 시 승인을 초기화한다. 취소·Esc·기록 선택·새로고침으로 POST를 보내지 않는다.
+- 최신 결과를 먼저 보여주며 손상된 기록은 건수로 알린다. 단계나 진단을 선택하면 해당 실행의 원본 위치로 포커스를 옮긴다. 증거가 없으면 안내하고 분석은 유지한다.
+
 ### P0 · 화면과 내보내기
 
 - 실행 상세에서 판정과 추정을 구분한다. 분석 전, 키 없음, 전송 미리보기, 요청 중, 근거 부족, 성공, 실패, 재분석, 과거 기록을 구분한다. 근거는 동일 실행의 단계·진단으로 연결한다. 전송하지 않은 화면과 Trace는 로컬 참고 자료로만 표시한다.

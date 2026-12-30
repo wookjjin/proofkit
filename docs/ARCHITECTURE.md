@@ -71,7 +71,10 @@ flowchart LR
 
 Day 12의 검증 진입점은 서버의 scenarios/generation.live.ts다. 실제 또는 모의 SDK 응답을 draftFor로 검증한다. 브라우저 검증 모드에서는 generation.review.ts가 데모의 두 단계와 정확히 대조한다. API 키와 모델 환경 변수를 제거한 자식 프로세스가 Playwright를 실행한다. 두 테스트 서버는 동일한 데모 요청에만 전달받은 초안을 재생한다. 각 렌더러가 독립된 임시 프로젝트에 검토 결과를 저장하고 기존 Runner를 실행한다. 제품의 생성 API에는 재생 경로를 추가하지 않는다.
 
-Day 14에는 분석 요청과 기록 조회까지 구현했다. 아래 화면과 보고서 연동은 후속 범위다.
+Day 15에는 실행 상세까지 연결했다. 보고서 연동은 Day 16 범위다.
+
+- 웹의 [AnalysisPanel.vue](../apps/web/src/analysis/AnalysisPanel.vue)는 실행 ID별로 생성한다. [useAnalysis.ts](../apps/web/src/analysis/useAnalysis.ts)는 분석 목록과 설정 상태를 독립적으로 조회한다. 목록 첫 항목이 최신 정상 기록이다.
+- 미리보기는 다이얼로그 안에서만 보관한다. 옵션 변경과 닫기 시 조회를 중단한다. 모델 응답은 텍스트로만 표시한다. 공유 계약으로 검증한 참조를 단계 위치 또는 증거 유형과 원본 순번으로 해석한다.
 
 - 보고서와 분석은 [run.storage.ts](../apps/server/src/runs/run.storage.ts)의 verifiedSnapshot 함수로 동일한 실행 사본을 확인한다. 미리보기는 저장 보류 여부만 읽고 저장 재시도를 유발하지 않는다.
 - 서버의 [analysis.context.ts](../apps/server/src/analysis/analysis.context.ts)는 evidence.json의 메타데이터와 허용 파일명을 확인한 뒤 Console, Page Error, Network JSON만 각각 기존 Zod 계약으로 다시 검증한다. 손상된 채널은 제외하고 원본을 보존한다.

@@ -1,10 +1,14 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
-import { analysisPreviewQuerySchema, analysisRequestSchema, paramsSchema } from '@proofkit/contracts'
+import { analysisStatusSchema, analysisPreviewQuerySchema, analysisRequestSchema, paramsSchema } from '@proofkit/contracts'
 import { Problem } from '../shared/errors.ts'
 import type { Storage } from '../shared/storage.ts'
 import { runAnalyses, type Analyzer } from './analysis.ts'
 
 export function analysisRoutes(app: FastifyInstance, db: Storage, savePending: (id: string) => boolean, provider?: Analyzer) {
+  app.get('/api/analysis/status', (_, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    return analysisStatusSchema.parse({ configured: !!provider })
+  })
   const analyses = runAnalyses(db, savePending, provider)
   const timer = setInterval(analyses.purge, 60000).unref()
   app.addHook('onClose', async () => { clearInterval(timer); analyses.clear() })

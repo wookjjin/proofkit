@@ -1,6 +1,6 @@
 # Development progress
 
-Last updated 2026-12-30 KST. v0.1.0 published. Day 14 analysis API and history implemented. Live OpenAI validation deferred.
+Last updated 2026-12-30 KST. v0.1.0 published. Day 15 failure analysis UI verified in Chromium. Live OpenAI validation deferred.
 Pure Vapor trial adopted. VDOM on the same RC verified.
 
 ## Completed (planning only)
@@ -326,3 +326,13 @@ Day 9는 휴식 및 미완료 P0 점검 일정이다. 실행 이력과 상세 �
 - pnpm verify:release 통과. 타입 검사, 린트, 단위 51건, spike 1건, 실제 Chromium Runner 2건, 두 렌더러 검사와 빌드, 개발·빌드 smoke 4건과 E2E 48건을 확인했다. 실제 실패 증거를 이용해 모의 분석, 서버 재시작 후 재조회와 재분석, 판정 보존을 검증했다.
 - 새 단위 검사 8건 추가 후 pnpm typecheck, pnpm lint 통과. pnpm test는 로컬 바인딩 EPERM으로 1건 실패 후 권한을 받아 재실행해 59건 모두 통과했다. pnpm test:ai:review는 모의 초안으로 Vapor·VDOM 2건 통과했다.
 - 실제 OpenAI 호출은 보류했다. 실제 응답 호환성, 분석 품질과 과금은 미검증이다. 다음 작업은 Day 15 실패 상세 화면의 검토·승인, 근거 연결 및 이전 분석 조회다.
+
+## Day 15 — 실패 분석 화면과 증거 탐색 (2026-12-30 KST)
+
+- 실패 실행 상세에 전송 JSON 검토, 요구사항 선택, 명시적 승인, 원인과 한계, 이전 기록 선택 및 재분석을 연결했다. 설정 상태는 키를 노출하지 않는 GET /api/analysis/status로 확인한다.
+- 실제 Chromium의 진단 데모에서 단계와 콘솔·페이지 오류·네트워크 근거 이동, 필터 변경 후 인용 위치 유지, 증거 조회 실패와 복구를 확인했다. 승인 전 POST 0건, 옵션 변경 시 승인 해제, 만료 후 갱신, 연속 클릭 차단과 응답 유실 후 이력 복구를 검증했다.
+- 재분석 거절 시 기존 결과 유지, 원본 시나리오 삭제 후 조회, 설정 없음, 근거 부족, 읽지 못한 기록 표시와 HTML 문자열의 일반 텍스트 표시를 검사했다. 일부 오류와 손상 상태는 Playwright 응답 대체로 재현했다.
+- Vapor에서 Esc 직후 다시 열기가 누락되는 문제를 동기 취소 처리로 수정했다. 첫 회귀에서 새 테스트가 프로젝트를 먼저 생성해 기존 빈 화면 검사 2건이 실패했다. pnpm test:e2e 및 test:e2e:build에서 projects.spec.ts를 독립 서버로 분리한 뒤 전체 재실행했다.
+- pnpm verify:release 및 pnpm test:ai:review 최종 통과. 타입·린트, 렌더러 검사, Vapor·VDOM 빌드 성공. 단위 60건, spike 1건, Runner 2건, smoke 4건, 개발 E2E 26건, 빌드 E2E 26건, 모의 초안 검토 2건으로 총 121건 통과했다. pnpm test:analysis 17건은 단위 검사에 포함된다.
+- 기존 Slate·Indigo 디자인을 유지했다. 360px 화면과 키보드 포커스를 Chromium에서 확인했다. Hallmark는 원본 Vue·CSS와 로컬 모의 결과 화면을 검사해 FAIL·REFLEX·WARN 모두 0건이었다. Impeccable 컨텍스트 로더는 실행 권한 제한으로 프로젝트 지침과 실제 렌더링을 직접 확인했다.
+- OpenAI 실호출은 계속 보류한다. 실제 모델 호환성·품질·과금은 미검증이다. Day 16에는 기본 보고서 호환성을 유지하며 분석 선택 포함과 품질 평가를 진행한다.

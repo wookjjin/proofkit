@@ -73,6 +73,7 @@ async function save(regenerate = false) {
 }
 
 test('SDK receives reviewed fields only and storage survives restart without provider', async () => {
+  expect((await app.inject('/api/analysis/status')).json()).toEqual({ configured: true })
   expect((await latest()).statusCode).toBe(404)
   expect((await history()).json()).toEqual({ items: [], unreadableCount: 0 })
   const data = await preview()
@@ -98,6 +99,7 @@ test('SDK receives reviewed fields only and storage survives restart without pro
   expect(readFileSync(join(dir, 'run.json'))).toEqual(before)
   await app.close()
   app = createServer(root, [], [])
+  expect((await app.inject('/api/analysis/status')).json()).toEqual({ configured: false })
   for (let i = 0; i < 10; i++) expect((await latest()).json()).toEqual(record)
   expect((await submit((await preview()).previewId, true)).json().code).toBe('AI_NOT_CONFIGURED')
   expect(transport).toHaveBeenCalledTimes(1)

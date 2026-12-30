@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ReferenceTarget } from '../analysis/analysis.references'
 import EvidenceViewer from './EvidenceViewer.vue'
 import { useRoute } from 'vue-router'
 import { computed, ref, watch, nextTick } from 'vue'
@@ -7,8 +8,9 @@ import { failure } from '../shared/http'
 import LoadState from '../shared/LoadState.vue'
 import { getEvidence } from './evidence.api'
 
-const props = defineProps<{ runId: string, steps: StepResult[] }>()
-const selected = ref<{ file: Artifact, label: string }>()
+const props = defineProps<{ runId: string, steps: StepResult[], target?: ReferenceTarget }>()
+const emit = defineEmits<{ missing: [] }>()
+const selected = ref<{ file: Artifact, label: string, position?: number }>()
 const route = useRoute()
 const data = ref<Evidence>()
 const message = ref('')
@@ -50,6 +52,12 @@ watch(() => [props.runId, attempt.value], async (_, __, cleanup) => {
     if (!controller.signal.aborted) message.value = failure(error).message
   }
 }, { immediate: true })
+watch([() => props.target, data, message], ([target]) => {
+  if (!target || target.type === 'step' || (!data.value && !message.value)) return
+  const row = rows.value.find(item => item.type === target.type)
+  if (row) selected.value = { ...row, position: target.index }
+  else emit('missing')
+})
 watch(() => [data.value, route.hash], async () => {
   if (!data.value || !route.hash.startsWith('#evidence-')) return
   await nextTick()
@@ -80,7 +88,7 @@ watch(() => [data.value, route.hash], async () => {
         <p>다운로드한 ZIP 경로를 지정해 저장소 루트에서 실행하세요.</p>
         <code>pnpm --dir apps/server exec playwright show-trace /path/to/trace.zip</code>
       </details>
-      <EvidenceViewer v-if="selected" :key="selected.file.id" :file="selected.file" :steps="steps" :label="selected.label" @close="selected = undefined" />
+      <EvidenceViewer v-if="selected" :key="selected.file.id" :position="selected.position" :file="selected.file" :steps="steps" :label="selected.label" @close="selected = undefined" />
       <p v-if="rows.length" class="run-note">화면과 Trace에 민감한 정보가 포함될 수 있습니다. 공유 전에 내용을 확인하세요.</p>
     </template>
   </section>

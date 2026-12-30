@@ -66,8 +66,9 @@ export type AnalysisRequest = z.infer<typeof analysisRequestSchema>
 const level = z.enum(['low','medium','high'])
 export const analysisCategorySchema = z.enum(['locator','assertion','timing','navigation','network',
   'application','configuration','infrastructure','unknown'])
-const reference = z.string().regex(/^(step|network|console|pageerror)-[1-9]\d{0,2}$/)
-const references = z.array(reference)
+export const analysisStatusSchema = z.strictObject({ configured: z.boolean() })
+export const analysisReferenceSchema = z.string().regex(/^(step|network|console|pageerror)-[1-9]\d{0,2}$/)
+const references = z.array(analysisReferenceSchema)
   .min(1).max(10).refine(ids => new Set(ids).size === ids.length)
 export const analysisResultSchema = z.strictObject({
   schemaVersion: z.literal(1), summary: text(1000), category: analysisCategorySchema, confidence: level,
@@ -84,7 +85,7 @@ export function analysisResultFor(context: AnalysisContext) {
 }
 export const analysisRecordSchema = z.strictObject({
   id: idSchema, runId: idSchema, createdAt: z.iso.datetime(), model: text(200), result: analysisResultSchema,
-  evidenceRefs: z.array(reference).min(1).max(45), includeRequirements: z.boolean(),
+  evidenceRefs: z.array(analysisReferenceSchema).min(1).max(45), includeRequirements: z.boolean(),
   usage: z.strictObject({ inputTokens: count, outputTokens: count }).optional(),
 }).refine(record => {
   const allowed = new Set(record.evidenceRefs)

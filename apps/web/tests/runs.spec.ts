@@ -34,6 +34,7 @@ test('explicit run, reload, rerun and failed step', async ({ page, request, base
   await page.reload()
   await expect(status).toContainText('성공', { timeout: 15000 })
   await expect(page.locator('.run-steps li')).toHaveCount(9)
+  await expect(page.locator('.analysis')).toHaveCount(0)
   await shot('passed')
   await button('다시 실행').click()
   await expect(page).not.toHaveURL(first)
