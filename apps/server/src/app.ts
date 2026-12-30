@@ -1,3 +1,4 @@
+import type { Analyzer } from './analysis/analysis.ts'
 import { analysisRoutes } from './analysis/analysis.routes.ts'
 import { reportRoutes } from './reports/report.routes.ts'
 import { evidenceRoutes } from './evidence/evidence.routes.ts'
@@ -23,6 +24,7 @@ export function createServer(
   runOrigins = origins(process.env.PROOFKIT_RUN_ORIGINS),
   generate?: Generator,
   db = storage(root),
+  analyzer?: Analyzer,
 ) {
   const app = Fastify({ bodyLimit: maxBytes })
   registerErrors(app)
@@ -37,7 +39,7 @@ export function createServer(
   app.get('/health', (): Health => ({ status: 'ok' }))
   projectRoutes(app, db, approved)
   const runs = runRoutes(app, db, runOrigins)
-  analysisRoutes(app, db, runs.savePending)
+  analysisRoutes(app, db, runs.savePending, analyzer)
   reportRoutes(app, db, runs.flush)
   scenarioRoutes(app, db, runs.blocks)
   evidenceRoutes(app, db)

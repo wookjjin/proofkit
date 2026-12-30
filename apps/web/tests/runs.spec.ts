@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { analysisPreviewSchema, runSchema } from '@proofkit/contracts'
+import { analysisRecordSchema, analysisHistorySchema, analysisPreviewSchema, runSchema } from '@proofkit/contracts'
 
 test('explicit run, reload, rerun and failed step', async ({ page, request, baseURL }, info) => {
   test.setTimeout(60000)
@@ -52,6 +52,17 @@ test('explicit run, reload, rerun and failed step', async ({ page, request, base
   expect(preview.payload.steps[1].error).toBe('STEP_TIMEOUT')
   expect(preview.payload.requirements).toBeUndefined()
   expect(JSON.stringify(preview.payload)).not.toContain(project)
+  const api = '/api/runs/' + preview.runId
+  const submit = () => request.post(api + '/analysis', { data: { previewId: preview.previewId, regenerate: false } })
+  const results = await Promise.all([submit(), submit()])
+  expect(results.map(r => r.status()).sort()).toEqual([201, 409])
+  const record = analysisRecordSchema.parse(await (await request.get(api + '/analysis')).json())
+  expect(record.result.causes[0].evidenceRefs).toEqual(['step-2'])
+  const next = analysisPreviewSchema.parse(await (await request.get(api + '/analysis/preview')).json())
+  const saved = await request.post(api + '/analysis', { data: { previewId: next.previewId, regenerate: true } })
+  expect(saved.status()).toBe(201)
+  const analyses = analysisHistorySchema.parse(await (await request.get(api + '/analyses')).json())
+  expect(analyses.items).toEqual([await saved.json(), record])
   await shot('failed')
   await page.setViewportSize({ width: 375, height: 812 })
   await shot('mobile-failed')

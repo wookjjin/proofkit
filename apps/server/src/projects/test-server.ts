@@ -1,3 +1,4 @@
+import { demoAnalyzer } from '../analysis/analysis.fixture.ts'
 import { replayDemo } from '../scenarios/generation.review.ts'
 import { storage } from '../shared/storage.ts'
 import { demoGenerator } from '../scenarios/generation.fixture.ts'
@@ -20,7 +21,7 @@ const app = createServer(root, ['http://127.0.0.1:' + port], ['http://127.0.0.1:
     }
     disk.write(data, ...parts)
   },
-})
+}, demoAnalyzer())
 app.post('/api/test/storage-fail', () => { failTerminal = true; return { failTerminal } })
 app.post('/api/test/storage-restore', () => { failTerminal = false; return { failTerminal } })
 // Test-only fault injection: drop the actual SSE socket without stopping the runner.

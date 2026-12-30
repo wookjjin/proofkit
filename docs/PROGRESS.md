@@ -1,6 +1,6 @@
 # Development progress
 
-Last updated 2026-12-29 KST. v0.1.0 published. Day 13 local analysis preview implemented. Live OpenAI validation deferred.
+Last updated 2026-12-30 KST. v0.1.0 published. Day 14 analysis API and history implemented. Live OpenAI validation deferred.
 Pure Vapor trial adopted. VDOM on the same RC verified.
 
 ## Completed (planning only)
@@ -318,3 +318,11 @@ Day 9는 휴식 및 미완료 P0 점검 일정이다. 실행 이력과 상세 �
 - 별도 가짜 데이터 검사에서 SESSION_ID, X-Session-Id, 공백을 +로 바꾼 폼 값의 마스킹 누락을 발견해 보완했다. 보완 후 20개 샘플에서 테스트용 민감값이 남지 않았다. 임의의 자유 텍스트 전체에 대한 제거 보장은 없으므로 전송 전 검토는 계속 필요하다.
 - Node.js 26.14.0과 pnpm 12.29.0에서 pnpm verify:release, pnpm test:ai:review 통과. typecheck, lint, verify:renderers와 두 빌드 통과. 단위 51건(분석 전용 pnpm test:analysis 9건 포함), Spike 1건, Runner 2건, 개발·빌드 Smoke 각 2건, 개발·빌드 E2E 각 24건, 모의 AI 검토 2건으로 총 108건 통과했다. 마스킹 변경 후 typecheck, lint, test, test:runner와 개발 E2E 전체를 별도 재실행했다. 중복 검사는 합계에서 제외했다.
 - 실제 OpenAI API 호출은 계속 보류한다. 다음 Day 14에는 미리보기 소비 함수를 분석 요청에 연결하고 분석 결과 저장과 재조회, 재분석을 구현한다.
+
+## Day 14 — 실패 분석 요청과 기록 보존 (2026-12-30 KST)
+
+- 미리보기 승인과 최신 분석 ID를 대조한 뒤 모델 응답과 근거 참조를 검증하고 실행별 JSON으로 저장한다. 최신·목록 조회, 재분석, 손상 기록 분리와 동시 요청 차단을 구현했다.
+- pnpm test:analysis 17건 통과. 동시 요청 10건당 모의 모델 호출 1회, 저장 실패 시 기존 기록 보존, 승인 재사용 거절, 인증·한도·시간 초과·응답 오류를 확인했다.
+- pnpm verify:release 통과. 타입 검사, 린트, 단위 51건, spike 1건, 실제 Chromium Runner 2건, 두 렌더러 검사와 빌드, 개발·빌드 smoke 4건과 E2E 48건을 확인했다. 실제 실패 증거를 이용해 모의 분석, 서버 재시작 후 재조회와 재분석, 판정 보존을 검증했다.
+- 새 단위 검사 8건 추가 후 pnpm typecheck, pnpm lint 통과. pnpm test는 로컬 바인딩 EPERM으로 1건 실패 후 권한을 받아 재실행해 59건 모두 통과했다. pnpm test:ai:review는 모의 초안으로 Vapor·VDOM 2건 통과했다.
+- 실제 OpenAI 호출은 보류했다. 실제 응답 호환성, 분석 품질과 과금은 미검증이다. 다음 작업은 Day 15 실패 상세 화면의 검토·승인, 근거 연결 및 이전 분석 조회다.

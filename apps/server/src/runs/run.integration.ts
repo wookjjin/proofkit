@@ -6,7 +6,8 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { analysisPreviewSchema, reportSchema, runEventSchema, evidenceSchema, type EvidenceType, acceptedSchema, isActive, runSchema, scenarioSchema, type Scenario } from '@proofkit/contracts'
+import { demoAnalyzer } from '../analysis/analysis.fixture.ts'
+import { analysisRecordSchema, analysisHistorySchema, type AnalysisPreview, analysisPreviewSchema, reportSchema, runEventSchema, evidenceSchema, type EvidenceType, acceptedSchema, isActive, runSchema, scenarioSchema, type Scenario } from '@proofkit/contracts'
 import { createServer } from '../app.ts'
 import { demoServer } from '../../../../examples/demo-app/server.ts'
 
@@ -26,7 +27,7 @@ test('real Chromium runner via the API', { timeout: 120000 }, async t => {
   const redirect = httpServer((_, res) => res.writeHead(302, { location: origin(other) }).end()).listen(0, '127.0.0.1')
   await once(redirect, 'listening')
   const origins = [baseUrl, origin(redirect)]
-  let app = createServer(root, [], origins)
+  let app = createServer(root, [], origins, undefined, undefined, demoAnalyzer())
   t.after(async () => {
     await app.close()
     for (const server of [demo, other, redirect]) server.close()
@@ -136,9 +137,21 @@ test('real Chromium runner via the API', { timeout: 120000 }, async t => {
   const missing = await wait(await start(await create(await fixture('missing-locator'))))
   assert.deepEqual(missing.stepResults.map(s => s.status), ['passed', 'failed', 'skipped'])
   assert.equal(missing.error, 'STEP_TIMEOUT')
+  async function analyze(data: AnalysisPreview, regenerate = false) {
+    const response = await app.inject({ method: 'POST', url: '/api/runs/' + data.runId + '/analysis',
+      payload: { previewId: data.previewId, regenerate } })
+    assert.equal(response.statusCode, 201, response.body)
+    const record = analysisRecordSchema.parse(response.json())
+    assert.equal(record.model, 'mock-analysis-model')
+    assert.deepEqual(record.evidenceRefs, [...data.payload.steps, ...data.payload.diagnostics].map(d => d.ref))
+    return record
+  }
   const originalPreview = await preview(missing.id)
   assert.equal(originalPreview.payload.failedStep, 2)
   assert.equal(originalPreview.payload.steps[1].locator?.value, 'missing')
+  const analysis = await analyze(originalPreview)
+  assert.deepEqual(analysis.result.causes[0].evidenceRefs, ['step-2'])
+  assert.deepEqual(await get(missing.id), missing)
   const failure = await evidence(missing.id)
   assert.equal(failure.status, 'complete', JSON.stringify(failure))
   assert.equal(failure.artifacts.find(a => a.type === 'screenshot')?.stepId, missing.stepResults[1].stepId)
@@ -169,6 +182,7 @@ test('real Chromium runner via the API', { timeout: 120000 }, async t => {
   const failed = await wait(await start(failing))
   assert.equal(failed.error, 'TEXT_MISMATCH')
   const diagnosticsPreview = await preview(failed.id)
+  await analyze(diagnosticsPreview)
   const entries = diagnosticsPreview.payload.diagnostics
   for (const type of ['warning', 'error', 'pageerror', 'requestFailed']) assert(entries.some(d => d.type === type), type)
   for (const code of [404, 500]) assert(entries.some(d => d.type === 'httpError' && d.status === code))
@@ -184,11 +198,12 @@ test('real Chromium runner via the API', { timeout: 120000 }, async t => {
   ] as const) {
     const result = await wait(await start(await create({ title: code, steps })))
     assert.equal(result.error, code)
+    await analyze(await preview(result.id))
     assert.equal(result.failureKind, 'assertion')
   }
   assert.equal(hits, 0)
   await app.close()
-  app = createServer(root, [], [])
+  app = createServer(root, [], [], undefined, undefined, demoAnalyzer())
   assert.deepEqual(await get(id), first)
   const report = async (runId: string) => reportSchema.parse((await app.inject('/api/runs/' + runId + '/report?format=json')).json())
   const restored = await report(id)
@@ -205,6 +220,12 @@ test('real Chromium runner via the API', { timeout: 120000 }, async t => {
   const afterRestart = await preview(missing.id)
   assert.notEqual(afterRestart.previewId, originalPreview.previewId)
   assert.equal(afterRestart.payload.evidenceStatus, 'partial')
+  const analysisUrl = '/api/runs/' + missing.id + '/analysis'
+  assert.deepEqual((await app.inject(analysisUrl)).json(), analysis)
+  const later = await analyze(afterRestart, true)
+  assert.notEqual(later.id, analysis.id)
+  const history = analysisHistorySchema.parse((await app.inject('/api/runs/' + missing.id + '/analyses')).json())
+  assert.deepEqual(history.items, [later, analysis])
   const partialReport = await report(missing.id)
   assert.equal(partialReport.evidenceStatus, 'partial')
   assert(!partialReport.evidence.some(item => item.type === 'trace'))
@@ -226,7 +247,7 @@ test('child deadline, invalid snapshot and shutdown cleanup', { timeout: 30000 }
   const addr = demo.address()
   assert(addr && typeof addr !== 'string')
   const baseUrl = 'http://127.0.0.1:' + addr.port
-  const app = createServer(root, [], [baseUrl])
+  const app = createServer(root, [], [baseUrl], undefined, undefined, demoAnalyzer())
   t.after(async () => {
     demo.close()
     await app.close()
@@ -257,6 +278,13 @@ test('child deadline, invalid snapshot and shutdown cleanup', { timeout: 30000 }
     if (stored.includes('evidence.json')) {
       const data = (await app.inject('/api/runs/' + id + '/evidence')).json()
       assert.notEqual(data.status, 'collecting')
+    }
+    const url = '/api/runs/' + id + '/analysis'
+    const data = await app.inject(url + '/preview')
+    if (expected === 'RUNNER_ERROR') assert.equal(data.json().code, 'SNAPSHOT_UNREADABLE')
+    else {
+      const saved = await app.inject({ method: 'POST', url, payload: { previewId: data.json().previewId, regenerate: false } })
+      assert.equal(saved.statusCode, 201, saved.body)
     }
     t.diagnostic(expected + ' ' + run.durationMs + ' ms')
   }

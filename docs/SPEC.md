@@ -130,7 +130,7 @@ Response create-run: 202 + { id, scenarioId, status: "queued" } (planned). 400 i
 
 ### Day 13 · 전송 미리보기 계약
 
-Day 13에 제공하는 HTTP 경로는 위 표의 GET 미리보기 한 개다. 나머지 경로는 후속 범위다. [공유 스키마](../packages/contracts/src/analysis.ts)의 schemaVersion 1을 사용한다.
+[공유 스키마](../packages/contracts/src/analysis.ts)의 schemaVersion 1을 사용한다.
 
 - `includeRequirements`는 생략하거나 `true`, `false` 중 하나를 한 번만 지정한다. 기본값은 false다. 다른 쿼리 키와 중복 옵션은 거절한다. 응답은 캐시하지 않는다.
 - 전송 후보는 `payload`뿐이다. `previewId`, `runId`, `expiresAt`, `options`, `summary`, `excluded`, `warnings`는 로컬 확인용이다. `summary.payloadBytes`는 공백 없이 직렬화한 payload의 UTF-8 크기다. HTTP 응답 전체 크기나 모델 토큰 수와 다르다.
@@ -154,7 +154,14 @@ Day 13에 제공하는 HTTP 경로는 위 표의 GET 미리보기 한 개다. �
 | 500 | RUN_UNREADABLE, SNAPSHOT_UNREADABLE, SNAPSHOT_MISMATCH · 필수 기록 손상 또는 사본 불일치 |
 | 200 | 유효한 실패 기록. 진단 손상·누락 시 partial 또는 unavailable과 경고를 반환 |
 
-승인 소비 함수는 실행 불일치·재사용·없는 ID에 ANALYSIS_PREVIEW_INVALID, 만료에 ANALYSIS_PREVIEW_EXPIRED, 정제 데이터 변경에 ANALYSIS_PREVIEW_CHANGED를 사용한다. 모두 409다. 정리된 만료 ID는 없는 ID와 동일하게 처리한다. Day 13에는 이 함수를 호출하는 외부 POST 경로가 없다.
+승인 소비 함수는 실행 불일치·재사용·없는 ID에 ANALYSIS_PREVIEW_INVALID, 만료에 ANALYSIS_PREVIEW_EXPIRED, 정제 데이터 변경에 ANALYSIS_PREVIEW_CHANGED를 사용한다. 모두 409다. 정리된 만료 ID는 없는 ID와 동일하게 처리한다. 최신 정상 분석 ID가 바뀌어도 ANALYSIS_PREVIEW_CHANGED로 처리한다.
+
+### Day 14 · 분석과 이력 계약
+
+- POST는 저장 후 201과 분석 기록을 반환한다. 최초 요청은 regenerate=false, 재분석은 true다. 동시 요청은 409 ANALYSIS_IN_PROGRESS, 기존 기록과 옵션 불일치는 409 ANALYSIS_ALREADY_EXISTS 또는 ANALYSIS_REGENERATION_INVALID다.
+- 기록에는 id, runId, createdAt, model, evidenceRefs, includeRequirements, result와 제공된 경우 usage를 저장한다. evidenceRefs는 전송된 참조 목록이다. 원인별 인용은 이 목록에 속해야 한다.
+- 최신 조회는 기록이 없으면 404 ANALYSIS_NOT_FOUND, 모두 손상되면 500 ANALYSIS_UNREADABLE이다. 정상 응답 헤더 X-Proofkit-Unreadable-Analyses에 제외 건수를 담는다. 목록은 {items, unreadableCount}를 반환한다.
+- 설정 누락과 인증 실패는 503, 요청 한도는 429, 시간 초과는 504, 기타 제공자 오류는 502다. 거절·불완전 응답·잘못된 분석은 각각 422 AI_REFUSAL, AI_INCOMPLETE, AI_INVALID_ANALYSIS다. 저장 실패는 500 ANALYSIS_SAVE_FAILED다.
 
 ### P0 · 화면과 내보내기
 

@@ -1,23 +1,33 @@
-import type { FastifyInstance } from 'fastify'
-import { analysisPreviewQuerySchema, paramsSchema } from '@proofkit/contracts'
-import { getRun, runDirectory } from '../runs/run.storage.ts'
+import type { FastifyInstance, FastifyReply } from 'fastify'
+import { analysisPreviewQuerySchema, analysisRequestSchema, paramsSchema } from '@proofkit/contracts'
 import { Problem } from '../shared/errors.ts'
-import { storage, type Storage } from '../shared/storage.ts'
-import { analysisContext } from './analysis.context.ts'
-import { analysisPreviews } from './analysis.preview.ts'
+import type { Storage } from '../shared/storage.ts'
+import { runAnalyses, type Analyzer } from './analysis.ts'
 
-export function analysisRoutes(app: FastifyInstance, db: Storage, savePending: (id: string) => boolean) {
-  const previews = analysisPreviews((id, includeRequirements) => {
-    if (savePending(id)) throw new Problem(503, 'RUN_SAVE_PENDING', '실행 결과를 저장한 후 다시 시도해 주세요.')
-    const run = getRun(db, id)
-    return analysisContext(storage(runDirectory(db, run)), run, includeRequirements)
-  })
-  const timer = setInterval(previews.purge, 60000).unref()
-  app.addHook('onClose', async () => { clearInterval(timer); previews.clear() })
-  app.get('/api/runs/:id/analysis/preview', { exposeHeadRoute: false }, (req, reply) => {
+export function analysisRoutes(app: FastifyInstance, db: Storage, savePending: (id: string) => boolean, provider?: Analyzer) {
+  const analyses = runAnalyses(db, savePending, provider)
+  const timer = setInterval(analyses.purge, 60000).unref()
+  app.addHook('onClose', async () => { clearInterval(timer); analyses.clear() })
+  const path = '/api/runs/:id/analysis'
+  function runId(params: unknown, reply: FastifyReply) {
     reply.header('Cache-Control', 'no-store').header('X-Content-Type-Options', 'nosniff')
-    const { id } = paramsSchema.parse(req.params)
+    return paramsSchema.parse(params).id
+  }
+  app.get(path + '/preview', { exposeHeadRoute: false }, (req, reply) => {
+    const id = runId(req.params, reply)
     const { includeRequirements } = analysisPreviewQuerySchema.parse(req.query)
-    return previews.issue(id, includeRequirements)
+    return analyses.preview(id, includeRequirements)
   })
+  app.post(path, async (req, reply) => {
+    const id = runId(req.params, reply)
+    const record = await analyses.submit(id, analysisRequestSchema.parse(req.body))
+    return reply.code(201).send(record)
+  })
+  app.get(path, (req, reply) => {
+    const { record, unreadableCount } = analyses.latest(runId(req.params, reply))
+    if (!record) throw new Problem(404, 'ANALYSIS_NOT_FOUND', '아직 저장된 분석이 없습니다.')
+    reply.header('X-Proofkit-Unreadable-Analyses', String(unreadableCount))
+    return record
+  })
+  app.get('/api/runs/:id/analyses', (req, reply) => analyses.history(runId(req.params, reply)))
 }
